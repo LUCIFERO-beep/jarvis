@@ -3,6 +3,40 @@
 A modular, self-extending AI operating assistant for Windows with a glass-cockpit web UI.
 Zero runtime dependencies: Node.js 22.5+ only (built-in SQLite, fetch, streams).
 
+## Install (Windows one-command setup)
+
+Let the installer download the latest release, install everything recommended, and create a Desktop shortcut:
+
+```powershell
+irm https://raw.githubusercontent.com/LUCIFERO-beep/jarvis/main/install.ps1 | iex
+```
+
+Or pick a release zip yourself: download **`jarvis-<version>-setup.zip`** from [Releases](https://github.com/LUCIFERO-beep/jarvis/releases) (attached to every release since v1.8.0: 1.8.0, 1.8.1, 1.9.0, 1.9.1), extract it, and double-click **SETUP.cmd** (runs `setup.ps1`).
+
+**Recommended profile** - installs all recommended components; anything already on the PC is skipped, so it is safe to re-run:
+
+| Component | Why | Installed via |
+| --- | --- | --- |
+| Node.js 22.5+ | J.A.R.V.I.S runtime (required) | `winget install OpenJS.NodeJS.LTS` |
+| npm dependencies | Electron transparent desktop overlay (`npm install`, ~120 MB) | `npm install` |
+| Ollama + `qwen2.5:1.5b` | free local chat + voice model, runs on the NVIDIA GPU, no API key | `winget install Ollama.Ollama`, then `ollama pull qwen2.5:1.5b` |
+| uv / uvx + Python 3.12 | MCP tool servers (e.g. KiCad MCP) | `winget install astral-sh.uv`, `Python.Python.3.12` |
+| KiCad | PCB design feature (optional; skip with `-NoKiCad`) | `winget install KiCad.KiCad` |
+| Desktop shortcut | `J.A.R.V.I.S.lnk` -> `JARVIS.exe` | created by setup |
+
+Options (same switches on `SETUP.cmd`, `setup.ps1` and `install.ps1`):
+
+```powershell
+.\SETUP.cmd -Minimal          # Node.js + npm dependencies + Desktop shortcut only
+.\SETUP.cmd -NoKiCad          # recommended profile without KiCad
+.\SETUP.cmd -DryRun           # show what would be installed, change nothing
+.\SETUP.cmd -Model qwen2.5:3b # pull a different Ollama model
+.\SETUP.cmd -NoShortcut -NoLaunch
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Version 1.9.0   # install a specific release
+```
+
+After setup: J.A.R.V.I.S opens on its own (or double-click the Desktop shortcut / `JARVIS.exe`). For cloud models open **Providers** -> **Add provider** and add your own key; the local Ollama model installed by setup is already usable with no key.
+
 ## Run
 
 ```powershell

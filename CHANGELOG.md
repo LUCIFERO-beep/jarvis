@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.1 - Windows one-command setup (install all recommended) for every release
+- **Setup files**: `setup.ps1` + `SETUP.cmd` install all recommended components on Windows 10/11 with `winget` and skip what is already present: Node.js 22.5+ (runtime), npm dependencies (Electron overlay), Ollama + `qwen2.5:1.5b` (free local chat/voice model on the GPU), uv/uvx + Python 3.12 (MCP tool servers), KiCad (PCB design, optional `-NoKiCad`), and a Desktop shortcut `J.A.R.V.I.S.lnk` -> `JARVIS.exe`. Switches: `-Minimal` (Node + Electron + shortcut only), `-NoKiCad`, `-Model <name>`, `-DryRun`, `-NoShortcut`, `-NoLaunch`.
+- **One-command installer**: `install.ps1` downloads `jarvis-<version>-setup.zip` from GitHub releases (latest by default, or `-Version 1.8.0` / `1.8.1` / `1.9.0` / `1.9.1`), extracts to `%LOCALAPPDATA%\Programs\JARVIS\<version>` and runs `setup.ps1`. Run: `irm https://raw.githubusercontent.com/LUCIFERO-beep/jarvis/main/install.ps1 | iex`.
+- **Setup attached to every release**: `jarvis-1.8.0-setup.zip`, `jarvis-1.8.1-setup.zip`, `jarvis-1.9.0-setup.zip` and `jarvis-1.9.1-setup.zip` each contain that version's source plus the setup files. `jarvis-1.9.1-setup.zip` is the current one.
+- README: new "Install (Windows one-command setup)" section with the recommended component table and switches.
+- `npm test` -> **38 passed, 0 failed**.
+
 ## 1.9.0 - No Restriction eye restored to Kira / Awakened Kira
 - **No Restriction eye is Kira again** (`public/eye.js`): Standard form = clean crimson Kira / Light Yagami iris (shader sentinel `uMood.w = 0`, no tomoe wheel, no Sharingan pinwheel), crimson halo, two counter-rotating red blades, pulsing red cross-flare and the two tilted electron-style orbit rings. Awakened form = **Awakened Kira**: deeper crimson, four red blades, second thin ring, halo and cross-flare always lit. Core-click unlock plays the crimson Kira burst again. The Madara Mangekyō shader path (`uMood.w > 1.5`, `madaraArm`) stays in place for Sharingan Eternal only; Sharingan Standard remains Kakashi's Mangekyō (`uMood.w = 1`).
 - **Form names / UI**: `FORM_NAMES.unrestricted` = `{ standard: 'Kira', awakened: 'Awakened' }` (orchestrator prompt says `NO RESTRICTION · Kira form` / `Awakened form`). `public/app.js` `FORMS.unrestricted` labels are `Kira` / `Awakened`; Settings select reads "Standard — Guard / Kira / Mangekyō" and "Awakened — Lockdown / Awakened Kira / Eternal Mangekyō".
