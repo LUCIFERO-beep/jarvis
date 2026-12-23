@@ -389,6 +389,30 @@
             <div class="btnrow"><button class="primary">Set Backend</button><button type="button" class="ghost" id="btnSync">Sync Now</button></div>
           </form>
         </div>
+        <div class="panel-flat span2 chatbackup">
+          <h3>Chat memory — single conversation</h3>
+          <p class="muted">J.A.R.V.I.S keeps <b>one chat only</b>. It lives in this laptop's memory while the app is running and is erased automatically when J.A.R.V.I.S shuts down or restarts — there is no delete button and no second chat to manage. To keep a copy, choose a cloud backend above and J.A.R.V.I.S writes <code>jarvis-chat.json</code> there after each reply (or press the button).</p>
+          <div id="chatBackupDetail" class="kv"></div>
+          <div class="btnrow"><button type="button" class="primary" id="btnChatBackupNow">Back up chat to cloud</button><span class="hint" id="chatBackupAuto"></span></div>
+        </div>
+        <div class="panel-flat span2 chatbackup">
+          <h3>Chat memory — single conversation</h3>
+          <p class="muted">J.A.R.V.I.S keeps <b>one chat only</b>. It lives in this laptop's memory while the app is running and is erased automatically when J.A.R.V.I.S shuts down or restarts — there is no delete button and no second chat to manage. To keep a copy, choose a cloud backend above and J.A.R.V.I.S writes <code>jarvis-chat.json</code> there after each reply (or press the button).</p>
+          <div id="chatBackupDetail" class="kv"></div>
+          <div class="btnrow"><button type="button" class="primary" id="btnChatBackupNow">Back up chat to cloud</button><span class="hint" id="chatBackupAuto"></span></div>
+        </div>
+        <div class="panel-flat span2 chatbackup">
+          <h3>Chat memory — single conversation</h3>
+          <p class="muted">J.A.R.V.I.S keeps <b>one chat only</b>. It lives in this laptop's memory while the app is running and is erased automatically when J.A.R.V.I.S shuts down or restarts — there is no delete button and no second chat to manage. To keep a copy, choose a cloud backend above and J.A.R.V.I.S writes <code>jarvis-chat.json</code> there after each reply (or press the button).</p>
+          <div id="chatBackupDetail" class="kv"></div>
+          <div class="btnrow"><button type="button" class="primary" id="btnChatBackupNow">Back up chat to cloud</button><span class="hint" id="chatBackupAuto"></span></div>
+        </div>
+        <div class="panel-flat span2 chatbackup">
+          <h3>Chat memory — single conversation</h3>
+          <p class="muted">J.A.R.V.I.S keeps <b>one chat only</b>. It lives in this laptop's memory while the app is running and is erased automatically when J.A.R.V.I.S shuts down or restarts — there is no delete button and no second chat to manage. To keep a copy, choose a cloud backend above and J.A.R.V.I.S writes <code>jarvis-chat.json</code> there after each reply (or press the button).</p>
+          <div id="chatBackupDetail" class="kv"></div>
+          <div class="btnrow"><button type="button" class="primary" id="btnChatBackupNow">Back up chat to cloud</button><span class="hint" id="chatBackupAuto"></span></div>
+        </div>
         <div class="panel-flat span2"><h3>Backups</h3><div id="backupList" class="list"></div></div>
       </div>
     </section>
@@ -480,22 +504,22 @@
     </section>
     <div class="chatmain hud-panel">
       <div class="ph chat-ph">
-        <h3>Answer</h3>
-        <div class="chathead">
+        <div class="chat-title">
+          <h3>Answer</h3>
+          <span class="chat-sub" id="chatSub">One chat · RAM only · clears on shutdown</span>
+        </div>
+        <div class="chat-tools">
           <div class="agentpick">
             <label for="agentSelect">Assistant</label>
             <select id="agentSelect"></select>
           </div>
-          <div class="sessions">
-            <button class="ghost" id="btnNewSession">+ New</button>
-            <select id="sessionSelect"><option value="">New conversation</option></select>
-          </div>
+          <button type="button" class="ghost chat-cloud" id="btnChatBackup" title="Back up this chat to the Storage → Cloud Sync folder">Back up to cloud</button>
         </div>
       </div>
       <div class="ai-bar" id="aiBar" hidden><span class="ai-dot"></span><span id="aiBarText"></span></div>
       <div class="messages" id="messages"></div>
       <form class="composer" id="composer">
-        <textarea id="input" rows="1" placeholder="Add follow-up…  (Enter to send)"></textarea>
+        <textarea id="input" rows="1" placeholder="Message J.A.R.V.I.S…  (Enter to send)"></textarea>
         <button type="submit" class="primary send" id="sendBtn">Send</button>
       </form>
     </div>

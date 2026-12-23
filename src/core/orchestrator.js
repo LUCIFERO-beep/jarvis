@@ -155,15 +155,20 @@ export function sanitizeModelText(text) {
   return s.trim();
 }
 
-export async function runTurn({ sessionId, input, agentId = 'main', onEvent = () => {}, skipFeatures = false, voice = false }) {
+export async function runTurn({ sessionId, input, agentId = 'main', onEvent = () => {}, skipFeatures = false, voice = false, persist = true }) {
   const settings = Settings.load();
   const agent = agents.get(agentId) || agents.get('main');
-  const session = sessionId ? sessions.get(sessionId) : sessions.create(input.slice(0, 60), agentId);
-  if (!session) throw new Error('session not found');
-
-  sessions.addMessage(session.id, 'user', input);
-  sessions.maybeTitle(session.id, input);
-  audit.log('chat', { session: session.id, chars: input.length, agent: agent.id });
+  // Single RAM chat: a user turn always continues the one live session (or starts it).
+  // Background jobs pass persist:false so they never create a second chat or pollute it.
+  const keep = persist !== false;
+  let session = null;
+  if (keep) {
+    session = (sessionId && sessions.get(sessionId)) || sessions.list(1)[0];
+    if (!session) session = sessions.create(input.slice(0, 60), agentId);
+    sessions.addMessage(session.id, 'user', input);
+    sessions.maybeTitle(session.id, input);
+  }
+  audit.log('chat', { session: session ? session.id : 'task', chars: input.length, agent: agent.id });
 
   const mem = memories.search(input, 6);
   // Features (web/app control, KiCad MCP PCB flow, skills.sh, automation, Skydive)
@@ -177,16 +182,19 @@ export async function runTurn({ sessionId, input, agentId = 'main', onEvent = ()
       catch (e) { fr = { handled: true, reply: `The ${String(feature.kind).replace(/_/g, ' ')} feature failed: ${e.message}` }; }
       if (fr && fr.handled) {
         const text = String(fr.reply || '').trim() || 'Done.';
-        sessions.addMessage(session.id, 'assistant', text);
-        bus.emit('chat.done', { session: session.id, ms: 0 });
+        if (keep) {
+          sessions.addMessage(session.id, 'assistant', text);
+          bus.emit('chat.done', { session: session.id, ms: 0 });
+          autoCloudBackup();
+        }
         return {
-          sessionId: session.id, text, model: 'feature:' + feature.kind, route: 'feature', feature: feature.kind,
+          sessionId: keep ? session.id : null, text, model: 'feature:' + feature.kind, route: 'feature', feature: feature.kind,
           trace: [{ tool: 'feature:' + feature.kind, ok: true }], plan: { steps: [], screenshots: [] },
         };
       }
     }
   }
-  const history = sessions.messages(session.id).slice(-24).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }));
+  const history = keep ? sessions.messages(session.id).slice(-24).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content })) : [];
   const messages = [...history];
   const maxSteps = Math.max(1, settings.autonomy?.maxToolSteps ?? 8);
   let local = chooseProvider(settings, agent);
@@ -357,13 +365,25 @@ export async function runTurn({ sessionId, input, agentId = 'main', onEvent = ()
     finalText = (lastVisible ? lastVisible + '\n\n' : '') + 'Reached the tool-step limit before finishing. Narrow the task and I will continue.';
   }
   finalText = sanitizeModelText(finalText);
-  sessions.addMessage(session.id, 'assistant', finalText);
+  if (keep) {
+    sessions.addMessage(session.id, 'assistant', finalText);
+    autoCloudBackup();
+  }
   const first = finalText.slice(0, 90);
   if (/remember|note that|my name is|i prefer|always |never /i.test(input) && first) {
     memories.add({ text: `${input.slice(0, 300)} -> ${first}`, kind: 'conversation', importance: 0.6 });
   }
-  bus.emit('chat.done', { session: session.id, ms: 0 });
-  return { sessionId: session.id, text: finalText, trace, model: usedModel, route, plan };
+  bus.emit('chat.done', { session: keep ? session.id : 'task', ms: 0 });
+  return { sessionId: keep ? session.id : null, text: finalText, trace, model: usedModel, route, plan };
+}
+
+/* Snapshot the single RAM chat to the Storage -> Cloud Sync target after each reply
+   when storage.chatBackup is on. Fire-and-forget: never blocks or fails the reply. */
+function autoCloudBackup() {
+  try {
+    if (Settings.load().storage?.chatBackup === false) return;
+    import('../cloud/sync.js').then(m => m.backupChatNow()).catch(() => { });
+  } catch { }
 }
 
 function visionWanted(rcfg, shot) { return Boolean(rcfg.vision && shot); }

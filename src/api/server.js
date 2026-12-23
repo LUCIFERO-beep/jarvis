@@ -13,7 +13,7 @@ import { listSkills, createSkill, runSkill, removeSkill, installSkill, generateS
 import { connectServer, disconnectServer, listConnections, callTool, connectAll, describe } from '../mcp/manager.js';
 import { status as skydiveStatus, probeSkydive, run as skydiveRun, activity as skydiveActivity, loadSkydive, saveSkydive } from '../skydive/index.js';
 import { storageReport, pruneCache, backup, listBackups, restoreBackup, classify } from '../storage/manager.js';
-import { syncNow, syncStatus, setBackend, buildBundle } from '../cloud/sync.js';
+import { syncNow, syncStatus, setBackend, buildBundle, backupChatNow } from '../cloud/sync.js';
 import { checkUpdates, applyUpdate, dependencyHealth, version } from '../updater/manager.js';
 import { systemSnapshot, topProcesses, killProcess } from '../system/monitor.js';
 import { toolCatalogue, executeTool } from '../automation/tools.js';
@@ -100,7 +100,7 @@ export function createServer() {
       version,
       settings: sanitizeSettings(settings),
       providerTypes: PROVIDER_TYPES,
-      sessions: sessions.list(30),
+      sessions: sessions.list(1),
       agents: agents.list(),
       skills: listSkills(),
       mcp: listConnections(),
@@ -317,13 +317,17 @@ export function createServer() {
 
   /* ------------------------------ sessions ------------------------------ */
   add('GET', /^\/api\/sessions$/, async (ctx) => send(ctx.res, 200, { sessions: sessions.list(100) }));
-  add('POST', /^\/api\/sessions$/, async (ctx) => send(ctx.res, 200, { session: sessions.create(ctx.body.title || 'New session', ctx.body.agent || 'main') }));
+  // Single chat: there is only ever one session. POST returns it (creating it if empty); DELETE is refused.
+  add('POST', /^\/api\/sessions$/, async (ctx) => {
+    const cur = sessions.list(1)[0] || sessions.create(ctx.body.title || 'New session', ctx.body.agent || 'main');
+    return send(ctx.res, 200, { session: cur, single: true });
+  });
   add('GET', /^\/api\/sessions\/([^/]+)$/, async (ctx, m) => {
     const s = sessions.get(m[1]);
     if (!s) return send(ctx.res, 404, { error: 'not found' });
     return send(ctx.res, 200, { session: s, messages: sessions.messages(s.id) });
   });
-  add('DELETE', /^\/api\/sessions\/([^/]+)$/, async (ctx, m) => { sessions.remove(m[1]); return send(ctx.res, 200, { ok: true }); });
+  add('DELETE', /^\/api\/sessions\/([^/]+)$/, async (ctx, m) => send(ctx.res, 403, { error: 'The single chat is cleared automatically when J.A.R.V.I.S shuts down; it cannot be deleted by hand.' }));
 
   /* ------------------------------- memory ------------------------------- */
   add('GET', /^\/api\/memory$/, async (ctx) => {
@@ -436,6 +440,9 @@ export function createServer() {
   /* -------------------------------- sync -------------------------------- */
   add('POST', /^\/api\/sync$/, async (ctx) => send(ctx.res, 200, await syncNow()));
   add('POST', /^\/api\/sync\/backend$/, async (ctx) => send(ctx.res, 200, { state: setBackend(ctx.body) }));
+  // Back up the single RAM chat to the configured Storage -> Cloud Sync target (local folder / custom folder / WebDAV).
+  add('POST', /^\/api\/chat\/backup$/, async (ctx) => send(ctx.res, 200, await backupChatNow()));
+  add('GET', /^\/api\/chat\/backup$/, async (ctx) => send(ctx.res, 200, { chat: syncStatus().chatBackup || null }));
   add('GET', /^\/api\/sync\/bundle$/, async (ctx) => {
     const b = buildBundle();
     ctx.res.writeHead(200, { 'content-type': 'application/json', 'content-disposition': 'attachment; filename="jarvis-bundle.json"' });

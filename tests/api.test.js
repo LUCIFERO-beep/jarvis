@@ -938,3 +938,67 @@ test('v1.9.2 mode and form switches animate the eye and play sound cues', async 
   assert.ok(js.includes('if (window.ItachiEye && window.ItachiEye.setMode) window.ItachiEye.setMode(m);'));
   assert.ok(js.includes('if (window.ItachiEye && window.ItachiEye.setTier) window.ItachiEye.setTier(t);'));
 });
+
+test('v1.9.3 single RAM chat: one conversation, no delete, cleared on shutdown, cloud backup snapshot', async () => {
+  // two turns always land in the same single session
+  const a = await sseChat('skydive status');
+  const b = await sseChat('skydive status');
+  assert.ok(a.done.sessionId);
+  assert.equal(b.done.sessionId, a.done.sessionId);
+  const list = await get('/api/sessions');
+  assert.equal(list.sessions.length, 1);
+  assert.equal(list.sessions[0].id, a.done.sessionId);
+  // "New" returns the same single chat instead of creating another
+  const again = await post('/api/sessions', { title: 'another' });
+  assert.equal(again.single, true);
+  assert.equal(again.session.id, a.done.sessionId);
+  assert.equal((await get('/api/sessions')).sessions.length, 1);
+  // deleting the chat by hand is refused
+  const del = await fetch(base + '/api/sessions/' + a.done.sessionId, { method: 'DELETE' });
+  assert.equal(del.status, 403);
+  assert.equal((await get('/api/sessions')).sessions.length, 1);
+  // the chat is snapshotted to the cloud folder as jarvis-chat.json after replies
+  const chatFile = path.join(dir, 'cloud', 'jarvis-chat.json');
+  for (let i = 0; i < 40 && !fs.existsSync(chatFile); i++) await new Promise(r => setTimeout(r, 50));
+  assert.ok(fs.existsSync(chatFile), 'jarvis-chat.json written');
+  const snap = JSON.parse(fs.readFileSync(chatFile, 'utf8'));
+  assert.equal(snap.kind, 'jarvis-chat');
+  assert.equal(snap.session.id, a.done.sessionId);
+  assert.ok(snap.messages.length >= 4);
+  // the sync bundle never carries the RAM chat (it is backed up separately)
+  const { buildBundle } = await import('../src/cloud/sync.js');
+  assert.deepEqual(buildBundle().sessions, []);
+  // the store clear() wipes every session and message (called at boot and shutdown)
+  const { sessions } = await import('../src/memory/store.js');
+  assert.ok(sessions.clear() >= 1);
+  assert.equal(sessions.list(10).length, 0);
+  // frontend: no session picker / new-chat / delete controls; single-chat loader + cloud backup buttons
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const js = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../public/styles.css', import.meta.url), 'utf8');
+  assert.ok(!html.includes('id="btnNewSession"'));
+  assert.ok(!html.includes('id="sessionSelect"'));
+  assert.match(html, /id="chatSub"/);
+  assert.match(html, /id="btnChatBackup"/);
+  assert.match(html, /id="btnChatBackupNow"/);
+  assert.match(html, /Chat memory — single conversation/);
+  assert.match(js, /async function loadSingleChat\(\)/);
+  assert.match(js, /async function backupChat\(\)/);
+  assert.ok(!js.includes('function renderSessions()'));
+  assert.ok(!js.includes('function startNewChat()'));
+  assert.match(js, /api\('\/chat\/backup'/);
+  assert.match(css, /comfortable single RAM chat/);
+  // server: boot/shutdown purge + single-session routes + backup endpoints
+  const srv = fs.readFileSync(new URL('../src/server.js', import.meta.url), 'utf8');
+  assert.match(srv, /const purgedAtBoot = sessions\.clear\(\);/);
+  assert.match(srv, /sessions\.clear\(\); \} catch \{ \}/);
+  const api = fs.readFileSync(new URL('../src/api/server.js', import.meta.url), 'utf8');
+  assert.match(api, /sessions: sessions\.list\(1\),/);
+  assert.ok(api.includes('backupChatNow()'));
+  assert.ok(api.includes('chatBackup || null'));
+  assert.match(api, /single: true/);
+  const orch = fs.readFileSync(new URL('../src/core/orchestrator.js', import.meta.url), 'utf8');
+  assert.match(orch, /persist = true/);
+  assert.match(orch, /autoCloudBackup\(\);/);
+  assert.match(orch, /function autoCloudBackup\(\)/);
+});

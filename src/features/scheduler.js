@@ -225,7 +225,7 @@ export async function executeAutomation(a) {
   let result;
   try {
     const { runTurn } = await import('../core/orchestrator.js');
-    const out = await runTurn({ input: a.task, agentId: 'main' });
+    const out = await runTurn({ input: a.task, agentId: 'main', persist: false });
     result = { ok: true, text: String(out?.text || '').slice(0, 4000), ms: Date.now() - started };
   } catch (e) {
     result = { ok: false, error: e.message, ms: Date.now() - started };

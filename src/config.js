@@ -42,6 +42,7 @@ export const DEFAULT_SETTINGS = {
     syncIntervalMinutes: 15,
     cacheQuotaMb: 512,
     keepVersions: 20,
+    chatBackup: true, // auto-snapshot the single RAM chat to the cloud sync target after each reply
   },
   providers: [],
   activeProvider: null,

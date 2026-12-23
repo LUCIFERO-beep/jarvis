@@ -693,7 +693,7 @@ async function runSkydiveTask(f, g) {
   }
   // Local execution through the full tool loop (feature detection skipped).
   const { runTurn } = await import('../core/orchestrator.js');
-  const out = await runTurn({ input: task, agentId: 'main', skipFeatures: true });
+  const out = await runTurn({ input: task, agentId: 'main', skipFeatures: true, persist: false });
   const text = String(out?.text || '').trim() || 'The task finished without a reply.';
   const prefix = outgoing && !(sd.enabled && sd.lastProbe?.reachable) ? 'OpenSkydive is not reachable, so I ran it locally instead. ' : '';
   try { const cfg = loadSkydive(); saveSkydive({ ...cfg, sessions: [...(cfg.sessions || []), { at: Date.now(), task, via: 'jarvis-local', ms: 0, ok: true }] }); } catch { /* history best effort */ }

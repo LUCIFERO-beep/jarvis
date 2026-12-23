@@ -160,16 +160,16 @@ function widgetBody(w) {
         <span class="k">model</span><span class="v">${esc(active ? active.model || '—' : '—')}</span>
         <span class="k">agents</span><span class="v">${state.agents.length}</span>
         <span class="k">skills</span><span class="v">${state.skills.length}</span>
-        <span class="k">sessions</span><span class="v">${state.sessions.length}</span>
+        <span class="k">chat memory</span><span class="v">${state.sessions.length ? '1 · RAM only' : 'empty'}</span>
         <span class="k">tools</span><span class="v">${state.tools.length}</span>
       </div>`;
     }
     case 'voice':
       return `<div class="dots"><button class="ghost" data-voice>◉ ${voiceOn ? 'Stop listening' : 'Talk'}</button><span class="sdot">${esc(voiceOn ? 'Listening…' : 'Microphone closed')}</span></div>`;
     case 'sessions': {
-      const list = state.sessions.slice(0, 6);
-      if (!list.length) return '<div class="emptyw">No conversations yet.</div>';
-      return `<div class="list">${list.map(x => `<div class="item"><div class="main"><div class="t">${esc(x.title)}</div><div class="d">${x.count || 0} messages · ${new Date(x.updated_at).toLocaleString()}</div></div><div class="actions"><button class="ghost" data-open-session="${esc(x.id)}">Open</button></div></div>`).join('')}</div>`;
+      const cur = state.sessions[0];
+      if (!cur) return '<div class="emptyw">No live chat yet. It starts when you send the first message; it lives in memory only and is cleared when J.A.R.V.I.S shuts down.</div>';
+      return `<div class="list"><div class="item"><div class="main"><div class="t">${esc(cur.title)}</div><div class="d">one chat · ${cur.count || 0} messages · RAM only, cleared on shutdown · cloud backup available in Storage</div><div class="d"><button class="ghost" data-chat-backup>Back up to cloud</button></div></div></div></div>`;
     }
     case 'note':
       return `<textarea class="note" data-note rows="4" placeholder="Write anything here…">${esc(w.opts?.text || '')}</textarea>`;
@@ -407,7 +407,6 @@ function renderAll() {
   if (state.features.length) renderFeatures();
   if (document.body.dataset.view === 'features') loadFeatures();
   if (document.body.dataset.view === 'automation') loadAutomations();
-  renderSessions();
   renderTools();
   renderRuntime();
   renderRouter();
@@ -437,35 +436,40 @@ function renderHeader() {
   }
 }
 
-function renderSessions() {
-  const sel = $('#sessionSelect');
-  sel.innerHTML = '<option value="">New conversation</option>' + state.sessions.map(s =>
-    `<option value="${esc(s.id)}" ${s.id === state.activeSession ? 'selected' : ''}>${esc(s.title)} (${s.count || 0})</option>`).join('');
+/* Single RAM chat: there is exactly one conversation. It is loaded only while the server is
+   running and is wiped at boot/shutdown; no new-chat button, no session picker, no delete. */
+async function loadSingleChat() {
+  const cur = state.sessions[0];
+  if (!cur) { state.activeSession = null; renderEmpty(); updateChatSub(); return; }
+  try {
+    const data = await api('/sessions/' + cur.id);
+    state.activeSession = cur.id;
+    const box = $('#messages');
+    box.innerHTML = '';
+    for (const m of data.messages) {
+      if (m.role === 'tool') continue;
+      addMessage(m.role, m.content, false);
+    }
+    if (!data.messages.length) renderEmpty();
+    scrollBottom();
+  } catch { renderEmpty(); }
+  updateChatSub();
 }
-$('#sessionSelect').onchange = (e) => {
-  const id = e.target.value;
-  if (!id) { startNewChat(); return; }
-  openSession(id);
-};
-async function openSession(id) {
-  state.activeSession = id;
-  show('chat');
-  const data = await api('/sessions/' + id);
-  const box = $('#messages');
-  box.innerHTML = '';
-  for (const m of data.messages) {
-    if (m.role === 'tool') { box.insertAdjacentHTML('beforeend', `<div class="msg"><div class="avatar">⚙</div><div class="bubble"><span class="toolchip">${esc(m.tool)}</span></div></div>`); continue; }
-    addMessage(m.role, m.content, false);
-  }
-  scrollBottom();
-  renderSessions();
+let chatBackupInfo = null;
+function updateChatSub() {
+  const el = $('#chatSub'); if (!el) return;
+  const kb = chatBackupInfo?.bytes ? ` · cloud backup ${new Date(chatBackupInfo.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (${Math.round(chatBackupInfo.bytes / 1024)} KB)` : '';
+  el.textContent = 'One chat · RAM only · clears on shutdown' + kb;
+  el.title = chatBackupInfo?.error ? 'Last cloud backup failed: ' + chatBackupInfo.error : (chatBackupInfo?.url || chatBackupInfo?.file || 'Back up to the Storage → Cloud Sync folder to keep a copy');
 }
-$('#btnNewSession').onclick = startNewChat;
-function startNewChat() {
-  state.activeSession = null;
-  $('#messages').innerHTML = '';
-  renderEmpty();
-  $('#sessionSelect').value = '';
+async function backupChat() {
+  try {
+    const r = await api('/chat/backup', { method: 'POST', body: {} });
+    if (r.ok) { chatBackupInfo = r; toast(r.empty ? 'Nothing to back up yet.' : 'Chat backed up to cloud.'); }
+    else toast('Cloud backup failed: ' + (r.error || 'unknown'), true);
+  } catch (e) { toast('Cloud backup failed: ' + e.message, true); }
+  updateChatSub();
+  if ($('#view-storage')?.classList.contains('active')) loadStorage().catch(() => { });
 }
 
 const SUGGESTIONS = [
@@ -485,10 +489,12 @@ function renderEmpty() {
   const dateStr = d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
   const noProvider = !(s.providers || []).length;
   $('#messages').innerHTML = `<div class="empty" id="chatEmpty">
+    <div class="empty-kicker">J.A.R.V.I.S · SINGLE CONVERSATION</div>
     <h1>${esc(greeting())}, ${esc(who)}.</h1>
     <div class="empty-date">${esc(dateStr)}</div>
-    <p>${noProvider ? 'No model is connected yet. Open <em>Providers</em> to add a key or start a local server, then ask me anything.' : 'Ask, command, or say <em>remember that</em>. I run tools on this machine, read files, manage projects, and call any configured model.'}</p>
+    <p>${noProvider ? 'No model is connected yet. Open <em>Providers</em> to add your own key or use the local Ollama model, then ask me anything.' : 'Ask, command, or say <em>remember that</em>. I run tools on this machine, read files, manage projects, and call any configured model.'}</p>
     <div class="suggest">${SUGGESTIONS.map(s => `<button data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+    <div class="empty-note">Only one chat exists here. It is kept in memory while JARVIS runs and is erased automatically when JARVIS shuts down — so it can never pile up in laptop storage. Back it up to your cloud folder from the chat header or from Storage.</div>
   </div>`;
   $$('.suggest button').forEach(b => b.onclick = () => { $('#input').value = b.dataset.q; $('#composer').requestSubmit(); });
 }
@@ -1049,6 +1055,10 @@ $('#memoryForm').addEventListener('submit', async (e) => {
 $('#btnMemSearch').onclick = () => loadMemory($('#memSearch').value);
 $('#memSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadMemory(e.target.value); });
 
+/* Chat backup buttons (header + Storage page) */
+$('#btnChatBackup').addEventListener('click', backupChat);
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-chat-backup]')) backupChat(); });
+
 /* ---------------------------------- storage -------------------------------- */
 async function loadStorage() {
   const { report, backups, sync } = await api('/storage');
@@ -1066,6 +1076,18 @@ async function loadStorage() {
     ['last sync', sync.lastSync || 'never'], ['last error', sync.lastError || 'none'],
     ['bundle', `${(sync.bundleSize / 1024).toFixed(1)} KB`],
   ]);
+  const cb = sync.chatBackup || null;
+  chatBackupInfo = cb || null;
+  if ($('#chatBackupDetail')) $('#chatBackupDetail').innerHTML = kv([
+    ['chat', state.sessions.length ? '1 live conversation · in memory' : 'no live chat yet'],
+    ['clears on shutdown', 'yes — automatic, cannot be deleted by hand'],
+    ['cloud backend', sync.backend + (sync.target ? ' · ' + sync.target : '')],
+    ['last chat backup', cb ? (new Date(cb.at).toLocaleString() + (cb.bytes ? ' · ' + Math.round(cb.bytes / 1024) + ' KB' : '')) : 'never'],
+    ['backup file', cb ? (cb.url || cb.file || 'jarvis-chat.json') : 'jarvis-chat.json'],
+    ['last backup error', cb?.error || 'none'],
+  ]);
+  if ($('#chatBackupAuto')) $('#chatBackupAuto').textContent = (state.settings?.storage?.chatBackup === false ? 'Auto backup is off' : 'Auto backup after each reply is on') + ' · dest: ' + (sync.target || (sync.root || '') + '/cloud');
+  updateChatSub();
   $('#backupList').innerHTML = backups.length ? backups.map(b => `
     <div class="item"><div class="main"><div class="t">${esc(b.name)}</div><div class="d">${b.files} files · ${b.at ? new Date(b.at).toLocaleString() : ''}</div></div>
     <button class="ghost" data-restore="${esc(b.name)}">Restore</button></div>`).join('') : '<div class="muted">No backups.</div>';
@@ -1076,6 +1098,7 @@ async function loadStorage() {
 }
 $('#btnPrune').onclick = async () => { const r = await api('/storage/prune', { method: 'POST', body: {} }); toast(`Freed ${(r.pruned.freedBytes / 1e6).toFixed(1)} MB`); loadStorage(); };
 $('#btnBackup').onclick = async () => { toast('Backing up…'); const r = await api('/storage/backup', { method: 'POST', body: { label: 'manual' } }); toast(`Copied ${r.backup.copied} files`); loadStorage(); };
+if ($('#btnChatBackupNow')) $('#btnChatBackupNow').onclick = async () => { await backupChat(); loadStorage().catch(() => { }); };
 $('#btnSync').onclick = async () => { const r = await api('/sync', { method: 'POST', body: {} }); toast(r.ok ? `Synced · ${r.lastMerged?.added || 0} merged` : r.error, !r.ok); loadStorage(); };
 $('#syncForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -2128,6 +2151,8 @@ setInterval(() => { if ($('#view-cockpit').classList.contains('active')) renderB
   try {
     await loadState();
     renderEmpty();
+    loadSingleChat();
+    api('/chat/backup').then(r => { chatBackupInfo = r.chat || null; updateChatSub(); }).catch(() => { });
     const startView = (location.hash || '#chat').slice(1);
     show(document.getElementById('view-' + startView) ? startView : 'chat');
     updateVoiceModeUi();

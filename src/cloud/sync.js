@@ -21,10 +21,11 @@ function state() {
 function saveState(s) { fs.writeFileSync(STATE(), JSON.stringify(s, null, 2)); return s; }
 
 export function buildBundle() {
-  const allSessions = sessions.list(200).map(s => ({ ...s, messages: sessions.messages(s.id) }));
+  // The single RAM chat is never part of the sync bundle: it is snapshot separately as
+  // jarvis-chat.json (backupChatNow) and cleared on shutdown.
   const out = {
     kind: 'jarvis-bundle', version: 1, at: new Date().toISOString(),
-    sessions: allSessions,
+    sessions: [],
     memories: memories.list({ limit: 2000 }),
     agents: agents.list().filter(a => !a.builtin),
     settings: (() => { const s = Settings.load(); return { ...s, providers: (s.providers || []).map(({ keyRef, ...rest }) => rest) }; })(),
@@ -70,7 +71,7 @@ async function pull(cfg) {
   }
   const dir = cfg.backend === 'file' ? (cfg.target || path.join(paths.root, 'cloud')) : path.join(paths.root, 'cloud');
   if (!fs.existsSync(dir)) return null;
-  const files = fs.readdirSync(dir).filter(f => /^jarvis-.*\.json$/.test(f)).sort();
+  const files = fs.readdirSync(dir).filter(f => /^jarvis-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort();
   if (!files.length) return null;
   return JSON.parse(fs.readFileSync(path.join(dir, files.at(-1)), 'utf8'));
 }
@@ -119,4 +120,57 @@ export function syncStatus() {
 
 export function setBackend({ backend, target }) {
   return saveState({ ...state(), backend, target });
+}
+
+/* --------------------------- single RAM chat cloud backup --------------------------- */
+/* The one live chat lives in RAM only (cleared on shutdown). Each finished reply is
+   snapshot to the configured Storage -> Cloud Sync target as jarvis-chat.json. */
+function syncCfg() {
+  const cfg = state();
+  const settings = Settings.load();
+  return { ...cfg, backend: settings.storage.cloudProvider === 'local' ? cfg.backend : settings.storage.cloudProvider };
+}
+
+export function buildChatSnapshot() {
+  const s = sessions.list(1)[0];
+  if (!s) return { kind: 'jarvis-chat', version: 1, at: new Date().toISOString(), session: null, messages: [] };
+  const { count, ...session } = s;
+  return { kind: 'jarvis-chat', version: 1, at: new Date().toISOString(), session, messages: sessions.messages(s.id) };
+}
+
+async function pushChat(snapshot, cfg) {
+  const name = 'jarvis-chat.json';
+  const text = JSON.stringify(snapshot, null, 2);
+  if (cfg.backend === 'webdav') {
+    const key = vault.get('sync');
+    const r = await fetch((cfg.target || '').replace(/\/$/, '') + '/' + name, {
+      method: 'PUT', headers: { 'content-type': 'application/json', ...(key ? { authorization: 'Basic ' + Buffer.from(key).toString('base64') } : {}) },
+      body: text, signal: AbortSignal.timeout(30000),
+    });
+    if (!r.ok) throw new Error('WebDAV ' + r.status);
+    return { url: cfg.target.replace(/\/$/, '') + '/' + name, bytes: text.length };
+  }
+  const dir = cfg.backend === 'file' ? (cfg.target || path.join(paths.root, 'cloud')) : path.join(paths.root, 'cloud');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, name);
+  fs.writeFileSync(file, text);
+  return { file, bytes: text.length };
+}
+
+export async function backupChatNow() {
+  const cfg = syncCfg();
+  const cur = state();
+  try {
+    const snapshot = buildChatSnapshot();
+    if (!snapshot.session) return { ok: true, empty: true, at: new Date().toISOString() };
+    const pushed = await pushChat(snapshot, cfg);
+    const at = new Date().toISOString();
+    saveState({ ...cur, chatBackup: { at, backend: cfg.backend, target: cfg.target || null, ...pushed, error: null } });
+    bus.emit('chat.backup', { at, ...pushed });
+    return { ok: true, at, backend: cfg.backend, ...pushed, messages: snapshot.messages.length };
+  } catch (e) {
+    const at = new Date().toISOString();
+    saveState({ ...cur, chatBackup: { ...(cur.chatBackup || {}), at, backend: cfg.backend, error: e.message } });
+    return { ok: false, error: e.message, backend: cfg.backend };
+  }
 }

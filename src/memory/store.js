@@ -85,6 +85,8 @@ export const sessions = {
   },
   rename(id, title) { DB.prepare('UPDATE sessions SET title=?, updated_at=? WHERE id=?').run(title, now(), id); },
   remove(id) { DB.prepare('DELETE FROM sessions WHERE id=?').run(id); },
+  /* Single RAM chat: called at boot and shutdown so the chat never survives a restart. */
+  clear() { const n = DB.prepare('SELECT COUNT(*) AS n FROM sessions').get().n; DB.exec('DELETE FROM messages; DELETE FROM sessions;'); try { DB.exec('VACUUM'); } catch { } return n; },
   touch(id) { DB.prepare('UPDATE sessions SET updated_at=? WHERE id=?').run(now(), id); },
   messages(id) { return DB.prepare('SELECT * FROM messages WHERE session_id=? ORDER BY id').all(id); },
   addMessage(sessionId, role, content, tool = null, meta = null) {

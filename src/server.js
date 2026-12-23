@@ -9,10 +9,13 @@ import { version } from './updater/manager.js';
 import { computerAvailable } from './computer/index.js';
 import { startScheduler, stopScheduler } from './features/scheduler.js';
 import { ensureLocalAi } from './core/local-ai.js';
+import { sessions } from './memory/store.js';
 
 const PORT = Number(process.env.JARVIS_PORT || 7700);
 const HOST = process.env.JARVIS_HOST || '127.0.0.1';
 
+// Single RAM chat: every boot starts clean - the chat from the last run never survives a restart.
+const purgedAtBoot = sessions.clear();
 const handler = createServer();
 const server = http.createServer((req, res) => {
   res.setHeader('x-content-type-options', 'nosniff');
@@ -23,6 +26,7 @@ const server = http.createServer((req, res) => {
 server.listen(PORT, HOST, async () => {
   log('core', `J.A.R.V.I.S ${version} listening on http://${HOST}:${PORT}`);
   log('core', `data root: ${paths.root}`);
+  log('core', `single RAM chat: cleared ${purgedAtBoot} old session(s) at boot`);
   const settings = Settings.load();
   if ((settings.providers || []).length) log('core', `${settings.providers.length} provider(s) configured`);
   else log('core', 'no providers yet - open Providers in the UI');
@@ -47,7 +51,8 @@ bus.emit('core.ready', { version });
 
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {
-    log('core', 'shutting down');
+    log('core', 'shutting down - clearing the single RAM chat');
+    try { sessions.clear(); } catch { }
     stopAll();
     stopScheduler();
     server.close(() => process.exit(0));

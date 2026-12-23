@@ -328,7 +328,7 @@
       ['skills', 'Skills', state.skills.length ? `${state.skills.length} installed` : 'None yet', state.skills.length > 0],
       ['mcp', 'MCP', mcpLive ? `${mcpLive} live / ${state.mcp.length}` : (state.mcp.length ? 'Configured, offline' : 'Not set up'), mcpLive > 0],
       ['memory', 'Memory', state.memories != null ? `${state.memories} notes` : 'Local store ready', true],
-      ['sessions', 'Sessions', `${state.sessions.length} saved`, state.sessions.length > 0],
+      ['sessions', 'Chat memory', state.sessions.length ? '1 live · clears on shutdown' : 'RAM only · starts on first message', true],
     ];
     const ready = items.filter(i => i[3]).length;
     const meta = $('#connMeta'); if (meta) meta.textContent = `${ready} of ${items.length} ready`;
