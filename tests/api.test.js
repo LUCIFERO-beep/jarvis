@@ -306,7 +306,7 @@ test('eye shader sentinel: Sharingan pinwheel only renders in Sharingan mode', a
   const src = fs.readFileSync(new URL('../public/eye.js', import.meta.url), 'utf8');
   // Exactly 0/1/2 sentinel in the unused fourth uMood channel (0 plain, 1 Mangekyō, 2 Eternal);
   // the shader and draw() must agree.
-  assert.match(src, /mood = \[flood, 0, 0, sharingan \? \(awk \? 2 : 1\) : unrestricted \? \(awk \? 2 : 1\.7\) : 0\]/);
+  assert.match(src, /mood = \[flood, 0, 0, sharingan \? \(awk \? 2 : 1\) : 0\]/);
   assert.match(src, /let mood = \[0, 0, 0, 0\]/);
   assert.match(src, /uMood\.w > \.5 \? 0\. : uC\.w/);
   assert.match(src, /if \(uMood\.w > \.5 && uMood\.w < 1\.5\) \{/);
@@ -321,7 +321,7 @@ test('eye shader sentinel: Sharingan pinwheel only renders in Sharingan mode', a
   assert.match(src, /float ring = abs\(length\(q - vec2\(0\.0, 0\.600\)\) - 0\.200\) - 0\.050;/);
   assert.match(src, /float dM = r0m - \.187;/);
   assert.match(src, /if \(uMood\.w >= 1\.9\) \{/);
-  assert.match(src, /mood = \[flood, 0, 0, sharingan \? \(awk \? 2 : 1\) : unrestricted \? \(awk \? 2 : 1\.7\) : 0\];/);
+  assert.match(src, /mood = \[flood, 0, 0, sharingan \? \(awk \? 2 : 1\) : 0\];/);
   assert.match(src, /dM = min\(dM, max\(abs\(pG\.x\) - \.2333, \.6667 - pG\.y\)\);/);
   assert.match(src, /dM = min\(dM, abs\(r0m - \.9667\) - \.0333\);/);
   // the old four-blade sweep / ringed-pupil / collar version and the twin pinwheel are gone
@@ -399,7 +399,7 @@ test('v1.5.9 computer use + router API: tools registered, settings round-trip, a
   assert.equal(off.enabled, false);
 });
 
-test('core click unlock is mode-specific: Madara Mangekyo bursts, tomoe only in Computer Safe, Sharingan pinwheel whirl', async () => {
+test('core click unlock is mode-specific: Kira burst, tomoe only in Computer Safe, Sharingan pinwheel whirl', async () => {
   const src = fs.readFileSync(new URL('../public/eye.js', import.meta.url), 'utf8');
   // deep (click) marks: tomoe marks and the melt wheel render ONLY in Computer Safe.
   assert.match(src, /const mark = \(i\) => deep \? \(safe \? out4\(\(d - Cue\.DeepCage\[i\] - \.20\) \/ \.30\) : 0\)/);
@@ -826,7 +826,7 @@ test('v1.7.0 voice turns: role-play transcript tail trimmed, voice flag sent wit
   assert.match(srv, /voice: Boolean\(ctx\.body && ctx\.body\.voice\)/);
 });
 
-test('v1.8.0 bring-your-own-provider presets (Google AI Studio) and Madara Mangekyo in No Restriction', async () => {
+test('v1.8.0 bring-your-own-provider presets (Google AI Studio) and No Restriction Kira eye', async () => {
   const { PROVIDER_TYPES } = await import('../src/providers/index.js');
   // Google AI Studio preset: OpenAI-compatible Gemini endpoint with current models + where to get a key
   const studio = PROVIDER_TYPES.aistudio;
@@ -849,31 +849,25 @@ test('v1.8.0 bring-your-own-provider presets (Google AI Studio) and Madara Mange
   const stateTypes = (await get('/api/state')).providerTypes;
   assert.ok(stateTypes.aistudio && stateTypes.aistudio.hint);
 
-  // UI: hint element under the Type selector is wired; mode-form labels name Madara's Mangekyo
+  // UI: hint element under the Type selector is wired; No Restriction form labels are Kira / Awakened
   const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   const js = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
   assert.match(html, /id="provHint"/);
-  assert.match(html, /Standard — Guard \/ Madara Mangekyō \/ Kakashi Mangekyō/);
+  assert.match(html, /Standard — Guard \/ Kira \/ Mangekyō/);
+  assert.match(html, /Awakened — Lockdown \/ Awakened Kira \/ Eternal Mangekyō/);
   assert.match(js, /function renderProviderHint\(\)/);
   assert.match(js, /renderProviderHint\(\);/);
-  assert.match(js, /label: 'Mangekyo', long: 'Madara Mangekyo form'/);
-  assert.match(js, /label: 'Eternal', long: 'Eternal Mangekyo form'/);
-  assert.doesNotMatch(js, /label: 'Kira'/);
-  // No Kira / Awakened Kira form anywhere in the live code: No Restriction is Madara's Mangekyo in both forms
+  assert.match(js, /label: 'Kira', long: 'Kira form'/);
+  assert.match(js, /label: 'Awakened', long: 'Awakened Kira form'/);
   const { FORM_NAMES } = await import('../src/core/safety.js');
-  assert.deepEqual(FORM_NAMES.unrestricted, { standard: 'Mangekyo', awakened: 'Eternal' });
-  const safety = fs.readFileSync(new URL('../src/core/safety.js', import.meta.url), 'utf8');
-  const eyeSrc = fs.readFileSync(new URL('../public/eye.js', import.meta.url), 'utf8');
-  for (const [name, text] of [['eye.js', eyeSrc], ['app.js', js], ['index.html', html], ['safety.js', safety], ['styles.css', fs.readFileSync(new URL('../public/styles.css', import.meta.url), 'utf8')]]) {
-    assert.equal(/Kira|Light Yagami/.test(text), false, name + ' has no Kira eye/form');
-  }
-
-  // Eye: No Restriction uses Madara's Mangekyo sentinel (1.7 standard / 2 Eternal) and drops the electron orbits
+  assert.deepEqual(FORM_NAMES.unrestricted, { standard: 'Kira', awakened: 'Awakened' });
+  // Eye: No Restriction is the plain crimson Kira eye (shader sentinel 0), Awakened Kira stays crimson too
   const eye = fs.readFileSync(new URL('../public/eye.js', import.meta.url), 'utf8');
-  assert.match(eye, /sharingan \? \(awk \? 2 : 1\) : unrestricted \? \(awk \? 2 : 1\.7\) : 0/);
-  assert.match(eye, /if \(swing < \.01 \|\| small \|\| unrestricted\) return;/);
-  // the shader handles 1.7 as Madara's pinwheel (only 0.5..1.5 is Kakashi's wheel) and >= 1.9 adds the Eternal bars
+  assert.match(eye, /mood = \[flood, 0, 0, sharingan \? \(awk \? 2 : 1\) : 0\];/);
+  assert.match(eye, /if \(swing < \.01 \|\| small\) return;/);
+  // the shader pinwheel is Sharingan only: 0.5..1.5 is Kakashi's wheel, >1.5 is Madara's (>=1.9 adds the Eternal bars)
   assert.match(eye, /if \(uMood\.w > \.5 && uMood\.w < 1\.5\) \{/);
+  assert.match(eye, /if \(uMood\.w > 1\.5\) \{/);
   assert.match(eye, /if \(uMood\.w >= 1\.9\) \{/);
 });
 
@@ -885,4 +879,31 @@ test('v1.8.0 public repo hygiene: no real keys in the tree; ignore file excludes
     const c = fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
     assert.equal(/sk-(?:proj-|ant-)?[A-Za-z0-9_-]{24,}|AIza[0-9A-Za-z_-]{35}|gsk_[A-Za-z0-9]{30,}/.test(c), false, f + ' has no live API key');
   }
+});
+
+test('v1.9.0 No Restriction eye is Kira / Awakened Kira again, with electron orbits restored', async () => {
+  const eye = fs.readFileSync(new URL('../public/eye.js', import.meta.url), 'utf8');
+  const js = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const safety = fs.readFileSync(new URL('../src/core/safety.js', import.meta.url), 'utf8');
+  // sentinel 0 for No Restriction in both forms -> plain crimson Kira iris, no Kakashi/Madara wheel
+  assert.equal(/unrestricted \? \(awk \? 2 : 1\.7\)/.test(eye), false);
+  assert.match(eye, /mood = \[flood, 0, 0, sharingan \? \(awk \? 2 : 1\) : 0\];/);
+  // orbits are no longer gated off for No Restriction
+  assert.match(eye, /if \(swing < \.01 \|\| small\) return;/);
+  assert.equal(/small \|\| unrestricted\) return/.test(eye), false);
+  // Kira branch: crimson flood stays 1, halo + red blades + Kira cross-flare + Awakened four blades
+  assert.match(eye, /if \(unrestricted\) \{[\s\S]{0,900}const mp = state\.still \? \.7 : \(awk \? \.86/);
+  assert.match(eye, /\/\/ Kira cross-flare/);
+  // form names + UI labels + orchestrator prompt agree
+  const { FORM_NAMES } = await import('../src/core/safety.js');
+  assert.deepEqual(FORM_NAMES.unrestricted, { standard: 'Kira', awakened: 'Awakened' });
+  assert.match(safety, /unrestricted: \{ standard: 'Kira', awakened: 'Awakened' \}/);
+  assert.match(js, /label: 'Kira', long: 'Kira form'/);
+  assert.match(js, /label: 'Awakened', long: 'Awakened Kira form'/);
+  assert.match(html, /Standard — Guard \/ Kira \/ Mangekyō/);
+  assert.match(html, /Awakened — Lockdown \/ Awakened Kira \/ Eternal Mangekyō/);
+  // the Madara shader path still exists for Sharingan Eternal (never removed)
+  assert.match(eye, /float madaraArm\(vec2 q\)/);
+  assert.match(eye, /if \(uMood\.w > 1\.5\) \{/);
 });

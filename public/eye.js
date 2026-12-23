@@ -518,17 +518,16 @@ void main()
     /* Two forms per mode (state.tier):
          safe · Guard (standard)      -> tomoe unlock, emerald eye, teal cockpit
          safe · Lockdown (awakened)   -> guard brackets double into a closed lock ring, teal hardens to steel
-         unrestricted · Mangekyo      -> Madara Uchiha's Mangekyo pinwheel (shader uMood.w = 1.7) on a crimson eye, halo + cross-flare
-         unrestricted · Eternal       -> Madara's Eternal Mangekyo (uMood.w = 2, gap bars), deeper crimson, always-lit halo, four red blades, crimson-hot cockpit
+         unrestricted · Kira          -> clean crimson Kira eye, halo + cross-flare, two electron-style orbit rings
+         unrestricted · Awakened      -> deeper crimson, halo + cross-flare always lit, four red blades, crimson-hot cockpit
          sharingan · Mangekyō         -> three-blade pinwheel, violet-magenta cockpit
          sharingan · Eternal          -> Madara's Mangekyō (shader uMood.w = 2): three pinwheel arms + three gap bars, violet rim, brighter magenta cockpit
-       No Restriction = Madara Uchiha's Mangekyo: fully red iris carrying the three-arm pinwheel
-       (Eternal form adds the three gap bars) with a crimson halo + red cross-flare, no electron
-       orbits. Sharingan = Kakashi's Mangekyō: red iris carrying the
+       No Restriction = Death Note "Kira" eye (Light Yagami): clean, fully red iris, no marks,
+       crimson halo + red cross-flare, electron-style orbits. Sharingan = Kakashi's Mangekyō: red iris carrying the
        three-blade black pinwheel (drawn in the iris shader via uMood.w), faster turn + slash flares.
        Clicking the core plays a MODE-SPECIFIC unlock animation: Computer Safe keeps the classic
-       tomoe wheel + lattice (cages, spin, unlock flash), No Restriction answers with crimson
-       Madara Mangekyo shockwaves (no tomoe wheel), Sharingan awakens the Mangekyō pinwheel with the full
+       tomoe wheel + lattice (cages, spin, unlock flash), No Restriction answers with a crimson
+       Kira burst (no wheel/tomoe at all), Sharingan awakens the Mangekyō pinwheel with the full
        deep choreography (cages, spin + blade motion-blur, shockwaves, slash flares). */
     const deep = d >= 0;
     const rise = deep ? sat((d - Cue.Unlock) / .62) : 0;
@@ -536,10 +535,9 @@ void main()
       : (unrestricted ? 1 : sharingan ? (awk ? .93 : .86) : sat(back * 1.6));
     const open = deep ? (safe ? out4((d - Cue.Unlock) / .5) : Math.max(unrestricted ? .20 : .26, out4((d - Cue.Unlock) / .5)))
       : Math.max(back, unrestricted ? (awk ? .16 : .20) : sharingan ? (awk ? .22 : .26) : 0);
-    // Shader sentinel: 0 = plain iris, 1 = Kakashi Mangekyō pinwheel, 2 = Madara Mangekyō
-    // (values >= 1.9 add the Eternal gap bars; 1.7 = Madara's plain Mangekyō).
-    // No Restriction uses Madara's Mangekyō in both forms (Eternal adds the bars at Awakened).
-    mood = [flood, 0, 0, sharingan ? (awk ? 2 : 1) : unrestricted ? (awk ? 2 : 1.7) : 0];
+    // Shader sentinel: 0 = plain iris, 1 = Kakashi Mangekyō pinwheel, 2 = Madara Mangekyō (Eternal adds gap bars).
+    // No Restriction is the plain crimson iris (Kira); the shader pinwheel is Sharingan only.
+    mood = [flood, 0, 0, sharingan ? (awk ? 2 : 1) : 0];
     // Only Computer Safe draws the classic tomoe marks + melt wheel during the unlock;
     // No Restriction never draws them, Sharingan replaces them with its pinwheel.
     const mark = (i) => deep ? (safe ? out4((d - Cue.DeepCage[i] - .20) / .30) : 0)
@@ -560,7 +558,7 @@ void main()
     if (state.still) kn = 0;
     const sway = state.still ? 0 : Math.sin(turn * 2.2) * .07 * (state.eye !== 'ambient' || state.deep || state.mode !== 'safe' ? 1 : 0);
     /* Palette per mode/state: Computer Safe idles emerald, listening ice-cyan, thinking amber,
-       speaking mint; No Restriction is Madara Uchiha's crimson Mangekyō; Sharingan is
+       speaking mint; No Restriction is the crimson Kira / Light Yagami eye; Sharingan is
        Kakashi's Mangekyō (red iris + spinning black pinwheel on a violet-magenta cockpit). Deep (click) still floods red. */
     let baseTone = Tone.Cyan, basePale = Tone.Ink;
     if (E === 'ambient') { baseTone = Tone.Good; basePale = [.82, 1, .95, 1]; }
@@ -606,9 +604,8 @@ void main()
     /* two tilted orbits: the far half is drawn now, the near half after the ball */
     const swing = d >= 0 ? ease((d - .3) / 1.2) : Math.max(back, unrestricted ? .85 : sharingan ? .95 : 0);
     const Orbits = (near) => {
-      // Sharingan keeps the two tilted electron-style orbits; No Restriction shows Madara's
-      // Mangekyō instead, so the orbits are suppressed there (Sharingan keeps them).
-      if (swing < .01 || small || unrestricted) return;
+      // Sharingan and No Restriction (Kira / Awakened Kira) draw the two tilted electron-style orbits.
+      if (swing < .01 || small) return;
       for (let i = 0; i < 2; i++) {
         const sg = i === 0 ? 1 : -1;
         const m = mul(rotX(.98 * swing + sway), rotZ(sg * (.60 + turn * .30) + turn_ * 1.4 * sg));
@@ -697,7 +694,7 @@ void main()
         Ring(104 + o, thin() * 1.2, fract(-turn * .18 - run_ * .5), .34, al(pale, .55 * gb), .30, 3, m);
         if (awk) Ring(117 + o, thin() * 1.8, 0, 1, al([.86, .38, 1, 1], .70 * gb), .60, 3, m);
       } else {
-        // No Restriction / Madara Mangekyō: a tight crimson halo that pulses like a heartbeat,
+        // No Restriction / Kira eye: a tight crimson halo that pulses like a heartbeat,
         // plus two counter-rotating red blades outside the scale (spinning faster on a deep click).
         // Eternal form: halo and a second thin ring stay lit, four red blades instead of two.
         const pulse = awk ? (state.still ? 1 : .86 + .14 * Math.pow(.5 + .5 * Math.sin(turn * 3.4), 2.2))
@@ -716,7 +713,7 @@ void main()
       Ring(101 + open * 12, 2.6, fract(run + .5), -.14, al(pale, work.v * .8), .9, -7, I, 1);
     }
     if (d > Cue.Peak && d < Cue.Peak + .7 && !state.still) { const u = (d - Cue.Peak) / .7; Ring(112 + 130 * out4(u), 3 * (1 - u) + .6, 0, 1, al(tone, (1 - u) * (1 - u)), .5, -10, I); }
-    /* mode-specific unlock shockwaves (click the core): No Restriction = crimson Mangekyo bursts,
+    /* mode-specific unlock shockwaves (click the core): No Restriction = crimson Kira bursts,
        Sharingan = violet Mangekyō rings at unlock, each cage lock and the peak. */
     if (!state.still && d >= 0 && !safe) {
       if (sharingan) {
@@ -739,7 +736,7 @@ void main()
     /* light leaves the eye in a streak when a mark lands and when the wheel locks */
     if (flood > .2 && d >= 0) { const stv = Math.max(flash, .13 * flood); quad('flare', X.v - R.v * 3.6, Y.v - R.v * .62, R.v * 7.2, R.v * .9, al(Tone.Crimson, sat(stv * 1.1)), [.16 + .22 * flash, -.9, 0, 0], [], [], -30 * s); }
     if (unrestricted) {
-      // Madara Mangekyo cross-flare: a thin red horizontal + vertical gleam with a slow breathing pulse;
+      // Kira cross-flare: a thin red horizontal + vertical gleam with a slow breathing pulse;
       // on a deep click the pulse swells into a hard crimson burst at the peak.
       const mp = state.still ? .7 : (awk ? .86 + .14 * Math.pow(.5 + .5 * Math.sin(turn * 3.4), 2.2) : .62 + .38 * Math.pow(.5 + .5 * Math.sin(turn * 3.4), 2.2));
       const burst = deep ? (d >= Cue.Peak ? Math.exp(-(d - Cue.Peak) / .45) : run_ * run_) : 0;

@@ -300,7 +300,7 @@ async function loadState() {
 
 /* ---------------------------------- modes ----------------------------------- */
 /* Every mode has two switchable forms (settings.tier): standard and awakened.
-   safe: Guard / Lockdown · unrestricted: Mangekyo / Eternal (Madara Uchiha) · sharingan: Mangekyo / Eternal. */
+   safe: Guard / Lockdown · unrestricted: Kira / Awakened · sharingan: Mangekyō / Eternal. */
 const MODES = {
   safe: { label: 'Computer Safe', long: 'Computer Safe Mode', detail: 'asks before dangerous actions; destructive commands are blocked' },
   unrestricted: { label: 'No Restriction', long: 'No Restriction Mode', detail: 'runs every tool without asking' },
@@ -312,8 +312,8 @@ const FORMS = {
     awakened: { label: 'Lockdown', long: 'Lockdown form', detail: 'blocks every dangerous tool outright — read-only tools only' },
   },
   unrestricted: {
-    standard: { label: 'Mangekyo', long: 'Madara Mangekyo form', detail: "Madara Uchiha's Mangekyo pinwheel on a crimson eye; every tool runs without asking" },
-    awakened: { label: 'Eternal', long: 'Eternal Mangekyo form', detail: "Madara's Eternal Mangekyo with gap bars, deeper crimson, halo and blades always lit; every tool runs without asking" },
+    standard: { label: 'Kira', long: 'Kira form', detail: 'clean crimson Kira eye with electron-style orbits; every tool runs without asking' },
+    awakened: { label: 'Awakened', long: 'Awakened Kira form', detail: 'deeper crimson, halo and cross-flare always lit, four blades' },
   },
   sharingan: {
     standard: { label: 'Mangekyō', long: 'Mangekyō form', detail: 'Kakashi’s three-blade pinwheel; every tool runs without asking plus RE tools' },
