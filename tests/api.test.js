@@ -399,7 +399,7 @@ test('v1.5.9 computer use + router API: tools registered, settings round-trip, a
   assert.equal(off.enabled, false);
 });
 
-test('core click unlock is mode-specific: Kira burst, tomoe only in Computer Safe, Sharingan pinwheel whirl', async () => {
+test('core click unlock is mode-specific: Madara Mangekyo bursts, tomoe only in Computer Safe, Sharingan pinwheel whirl', async () => {
   const src = fs.readFileSync(new URL('../public/eye.js', import.meta.url), 'utf8');
   // deep (click) marks: tomoe marks and the melt wheel render ONLY in Computer Safe.
   assert.match(src, /const mark = \(i\) => deep \? \(safe \? out4\(\(d - Cue\.DeepCage\[i\] - \.20\) \/ \.30\) : 0\)/);
@@ -859,6 +859,14 @@ test('v1.8.0 bring-your-own-provider presets (Google AI Studio) and Madara Mange
   assert.match(js, /label: 'Mangekyo', long: 'Madara Mangekyo form'/);
   assert.match(js, /label: 'Eternal', long: 'Eternal Mangekyo form'/);
   assert.doesNotMatch(js, /label: 'Kira'/);
+  // No Kira / Awakened Kira form anywhere in the live code: No Restriction is Madara's Mangekyo in both forms
+  const { FORM_NAMES } = await import('../src/core/safety.js');
+  assert.deepEqual(FORM_NAMES.unrestricted, { standard: 'Mangekyo', awakened: 'Eternal' });
+  const safety = fs.readFileSync(new URL('../src/core/safety.js', import.meta.url), 'utf8');
+  const eyeSrc = fs.readFileSync(new URL('../public/eye.js', import.meta.url), 'utf8');
+  for (const [name, text] of [['eye.js', eyeSrc], ['app.js', js], ['index.html', html], ['safety.js', safety], ['styles.css', fs.readFileSync(new URL('../public/styles.css', import.meta.url), 'utf8')]]) {
+    assert.equal(/Kira|Light Yagami/.test(text), false, name + ' has no Kira eye/form');
+  }
 
   // Eye: No Restriction uses Madara's Mangekyo sentinel (1.7 standard / 2 Eternal) and drops the electron orbits
   const eye = fs.readFileSync(new URL('../public/eye.js', import.meta.url), 'utf8');

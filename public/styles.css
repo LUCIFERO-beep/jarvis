@@ -442,7 +442,7 @@ body.mode-sharingan #hudEye, body.mode-sharingan .modal, body.mode-sharingan .to
 
 /* ------------------------- mode forms (tier-awakened) ----------------------- */
 /* Every mode has two forms: standard and awakened. Awakened intensifies the cockpit:
-   Computer Safe Lockdown hardens to steel-teal, Awakened Kira burns deeper crimson,
+   Computer Safe Lockdown hardens to steel-teal, Eternal Mangekyo burns deeper crimson,
    Eternal Mangekyō shifts to electric violet. */
 .tierswitch { border-style: dashed; }
 .tierswitch button { padding: 3px 8px; font-size: 10.5px; letter-spacing: .02em; }

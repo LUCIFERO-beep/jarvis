@@ -527,8 +527,8 @@ void main()
        orbits. Sharingan = Kakashi's Mangekyō: red iris carrying the
        three-blade black pinwheel (drawn in the iris shader via uMood.w), faster turn + slash flares.
        Clicking the core plays a MODE-SPECIFIC unlock animation: Computer Safe keeps the classic
-       tomoe wheel + lattice (cages, spin, unlock flash), No Restriction answers with a crimson
-       Kira burst (no wheel/tomoe at all), Sharingan awakens the Mangekyō pinwheel with the full
+       tomoe wheel + lattice (cages, spin, unlock flash), No Restriction answers with crimson
+       Madara Mangekyo shockwaves (no tomoe wheel), Sharingan awakens the Mangekyō pinwheel with the full
        deep choreography (cages, spin + blade motion-blur, shockwaves, slash flares). */
     const deep = d >= 0;
     const rise = deep ? sat((d - Cue.Unlock) / .62) : 0;
@@ -607,7 +607,7 @@ void main()
     const swing = d >= 0 ? ease((d - .3) / 1.2) : Math.max(back, unrestricted ? .85 : sharingan ? .95 : 0);
     const Orbits = (near) => {
       // Sharingan keeps the two tilted electron-style orbits; No Restriction shows Madara's
-      // Mangekyō instead, so the orbits are suppressed there (they used to ring the Kira eye).
+      // Mangekyō instead, so the orbits are suppressed there (Sharingan keeps them).
       if (swing < .01 || small || unrestricted) return;
       for (let i = 0; i < 2; i++) {
         const sg = i === 0 ? 1 : -1;
@@ -716,7 +716,7 @@ void main()
       Ring(101 + open * 12, 2.6, fract(run + .5), -.14, al(pale, work.v * .8), .9, -7, I, 1);
     }
     if (d > Cue.Peak && d < Cue.Peak + .7 && !state.still) { const u = (d - Cue.Peak) / .7; Ring(112 + 130 * out4(u), 3 * (1 - u) + .6, 0, 1, al(tone, (1 - u) * (1 - u)), .5, -10, I); }
-    /* mode-specific unlock shockwaves (click the core): No Restriction = crimson Kira bursts,
+    /* mode-specific unlock shockwaves (click the core): No Restriction = crimson Mangekyo bursts,
        Sharingan = violet Mangekyō rings at unlock, each cage lock and the peak. */
     if (!state.still && d >= 0 && !safe) {
       if (sharingan) {
@@ -739,13 +739,13 @@ void main()
     /* light leaves the eye in a streak when a mark lands and when the wheel locks */
     if (flood > .2 && d >= 0) { const stv = Math.max(flash, .13 * flood); quad('flare', X.v - R.v * 3.6, Y.v - R.v * .62, R.v * 7.2, R.v * .9, al(Tone.Crimson, sat(stv * 1.1)), [.16 + .22 * flash, -.9, 0, 0], [], [], -30 * s); }
     if (unrestricted) {
-      // Kira cross-flare: a thin red horizontal + vertical gleam with a slow breathing pulse;
+      // Madara Mangekyo cross-flare: a thin red horizontal + vertical gleam with a slow breathing pulse;
       // on a deep click the pulse swells into a hard crimson burst at the peak.
-      const kp = state.still ? .7 : (awk ? .86 + .14 * Math.pow(.5 + .5 * Math.sin(turn * 3.4), 2.2) : .62 + .38 * Math.pow(.5 + .5 * Math.sin(turn * 3.4), 2.2));
+      const mp = state.still ? .7 : (awk ? .86 + .14 * Math.pow(.5 + .5 * Math.sin(turn * 3.4), 2.2) : .62 + .38 * Math.pow(.5 + .5 * Math.sin(turn * 3.4), 2.2));
       const burst = deep ? (d >= Cue.Peak ? Math.exp(-(d - Cue.Peak) / .45) : run_ * run_) : 0;
-      const kq = kp + burst * .9;
-      quad('flare', X.v - R.v * (4.4 + burst * 1.6), Y.v - R.v * (.34 + burst * .16), R.v * (8.8 + burst * 3.2), R.v * (.68 + burst * .32), al(Tone.Crimson, Math.min(1, .72 * kq)), [.14 + .10 * kp, -.9, 0, 0], [], [], -30 * s);
-      quad('flare', X.v - R.v * (.22 + burst * .08), Y.v - R.v * 3.4, R.v * (.44 + burst * .16), R.v * 6.8, al([1, .42, .36, 1], Math.min(1, .38 * kq)), [.55, 1, 0, 0], [], [], -24 * s);
+      const mq = mp + burst * .9;
+      quad('flare', X.v - R.v * (4.4 + burst * 1.6), Y.v - R.v * (.34 + burst * .16), R.v * (8.8 + burst * 3.2), R.v * (.68 + burst * .32), al(Tone.Crimson, Math.min(1, .72 * mq)), [.14 + .10 * mp, -.9, 0, 0], [], [], -30 * s);
+      quad('flare', X.v - R.v * (.22 + burst * .08), Y.v - R.v * 3.4, R.v * (.44 + burst * .16), R.v * 6.8, al([1, .42, .36, 1], Math.min(1, .38 * mq)), [.55, 1, 0, 0], [], [], -24 * s);
     }
     if (sharingan) {
       // Sharingan slash-flare: two thin diagonal crimson gleams that counter-sweep like spinning blades.

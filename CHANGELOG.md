@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.1 - No Restriction is Madara's Mangekyō only (removed Kira / Awakened Kira remnants)
+- No Restriction's forms are **Mangekyō** (Standard) and **Eternal** (Awakened) everywhere: `FORM_NAMES.unrestricted` in `src/core/safety.js` now reads `{ standard: 'Mangekyo', awakened: 'Eternal' }` (used by the orchestrator mode prompt and settings UI), so the assistant no longer calls the forms "Kira" / "Awakened Kira".
+- `public/eye.js`: the No Restriction branch, flare variables and comments no longer describe a Kira eye; the visuals are the crimson Madara Mangekyō pinwheel (Standard, `uMood.w = 1.7`; shaded as Madara in the iris shader) and Eternal Mangekyō (Awakened, `uMood.w = 2`, three gap bars) with halo and cross-flare, and the electron-style orbits stay suppressed. `public/styles.css` comment updated.
+- Docs: README and ARCHITECTURE now describe No Restriction as Madara's Mangekyō Sharingan only (no Kira / Awakened Kira eye) and document the real sentinel values `0 / 1 / 1.7 / 2`.
+- Tests: added assertions that `FORM_NAMES.unrestricted` is Mangekyo/Eternal and that live UI/code files contain no Kira / Light Yagami reference; renamed the click-unlock test. `npm test` -> **37 passed, 0 failed**.
+
 ## 1.8.0 - public release: bring your own provider, Google AI Studio preset, Madara Mangekyo in No Restriction
 - **Google AI Studio (Gemini) provider preset** (`src/providers/index.js`): new `aistudio` type pointing at Google AI Studio's OpenAI-compatible endpoint `https://generativelanguage.googleapis.com/v1beta/openai` with `gemini-2.5-flash`, `gemini-2.5-pro`, `gemini-2.0-flash`, `gemini-2.0-flash-lite`. Paste a key from https://aistudio.google.com/apikey, leave Base URL / Default model blank, press Add Provider. The existing native `gemini` type is kept and relabelled "Google Gemini (native API)".
 - **Every provider explains how to connect it**: each `PROVIDER_TYPES` entry has a `hint` (where to get a key / what to leave blank / how to start Ollama, or what a Custom OpenAI-compatible endpoint expects). The Providers form shows it under the Type selector (`#provHint` + `renderProviderHint()` in `public/app.js`, added in `public/index.html`). Keys are entered by the user on their own machine and encrypted with Windows DPAPI (`src/security/vault.js`); nothing ships with a key or a shared proxy/billing bypass.

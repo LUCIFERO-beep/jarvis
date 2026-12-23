@@ -2,7 +2,7 @@
 
    Modes (settings.mode):
    - safe: Computer Safe Mode — approval gate + hard block on catastrophic operations.
-   - unrestricted: No Restriction Mode — dangerous tools run without asking (Kira eye).
+   - unrestricted: No Restriction Mode — dangerous tools run without asking (Madara Uchiha's Mangekyo Sharingan eye).
    - sharingan: Sharingan Mode (Kakashi's Mangekyō) — reverse-engineering focus:
      runs every tool without asking and adds the re_analyze / re_strings / re_disasm toolkit.
 
@@ -10,7 +10,7 @@
    - standard: the mode's base behaviour / eye.
    - awakened: the mode's enhanced form:
        safe · Guard      -> safe · Lockdown  (every dangerous tool refused outright, read-only only)
-       unrestricted · Kira -> unrestricted · Awakened Kira (deeper crimson, halo + cross-flare always lit)
+       unrestricted · Mangekyo -> unrestricted · Eternal Mangekyo (Madara's Eternal Mangekyo with gap bars, deeper crimson, halo + cross-flare always lit)
        sharingan · Mangekyō -> sharingan · Eternal Mangekyō (Madara's four-blade pinwheel, ringed pupil, violet thread) */
 
 export const ASSISTANT_MODES = ['safe', 'unrestricted', 'sharingan'];
@@ -18,7 +18,7 @@ export const ASSISTANT_TIERS = ['standard', 'awakened'];
 
 export const FORM_NAMES = {
   safe: { standard: 'Guard', awakened: 'Lockdown' },
-  unrestricted: { standard: 'Kira', awakened: 'Awakened' },
+  unrestricted: { standard: 'Mangekyo', awakened: 'Eternal' },
   sharingan: { standard: 'Mangekyō', awakened: 'Eternal' },
 };
 
