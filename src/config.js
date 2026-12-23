@@ -49,7 +49,7 @@ export const DEFAULT_SETTINGS = {
   agents: [],
   theme: 'cyan',
   mode: 'safe', // 'safe' = Computer Safe, 'unrestricted' = No Restriction, 'sharingan' = Sharingan (RE)
-  tier: 'standard', // every mode has two forms: 'standard' or 'awakened' (Guard/Lockdown, Kira/Awakened, Mangekyō/Eternal)
+  tier: 'standard', // every mode has two forms: 'standard' or 'awakened' (Guard/Lockdown, Mangekyō/Eternal, Mangekyō/Eternal)
   autonomy: { maxToolSteps: 8, autoApproveReadOnly: true },
   // Task router: simple requests stay on the active fast local model; complex, multi-step
   // and computer-use requests are reasoned through the strong model below. The default
