@@ -177,8 +177,10 @@ if (-not (Test-Path $pkg)) {
 } else {
   Info 'running npm install (downloads Electron, ~120 MB)...'
   Push-Location $root
+  $prevEap = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
   try {
-    & npm install --no-audit --no-fund
+    & npm install --no-audit --no-fund 2>&1 | ForEach-Object { Write-Host $_ }
     if ($LASTEXITCODE -eq 0 -and (Test-Path $electronDir)) {
       Good 'npm dependencies installed'
       Add-Result 'npm dependencies' 'installed' 'Electron overlay ready'
@@ -186,7 +188,7 @@ if (-not (Test-Path $pkg)) {
       Warn 'npm install did not finish cleanly. Run "npm install" in the JARVIS folder and retry.'
       Add-Result 'npm dependencies' 'failed' 'run npm install'
     }
-  } finally { Pop-Location }
+  } finally { Pop-Location; $ErrorActionPreference = $prevEap }
 }
 
 # --- 3. Ollama + model -------------------------------------------------------
@@ -230,7 +232,10 @@ if ($Minimal) {
         Add-Result 'Ollama' 'warning' 'service not confirmed'
       }
       Info ("pulling model " + $Model + " (~1 GB, one time)...")
-      & $ollama pull $Model
+      $prevEap = $ErrorActionPreference
+      $ErrorActionPreference = 'Continue'
+      & $ollama pull $Model 2>&1 | ForEach-Object { Write-Host $_ }
+      $ErrorActionPreference = $prevEap
       if ($LASTEXITCODE -eq 0) {
         Good ("model " + $Model + " ready")
         Add-Result ('Model ' + $Model) 'ok' 'pulled'
