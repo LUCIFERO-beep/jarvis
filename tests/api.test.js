@@ -609,6 +609,22 @@ test('v1.7.0 feature detection: capabilities are asked for in plain language, no
   assert.equal(detectFeature('skydive status').kind, 'skydive_status');
   assert.equal(detectFeature('what is the capital of France?'), null);
   assert.equal(detectFeature('who are you'), null);
+
+  // v1.9.4 live-session regression: voice transcripts wrap the command in conversational
+  // chatter. "Yes, can you hear me open YouTube and search Qatari club?" dropped to the
+  // offline local model because the lead-in broke feature detection.
+  for (const said of [
+    'Yes, can you hear me open YouTube and search Qatari club?',
+    'Jarvis, can you hear me? Open YouTube and find Karkadi club.',
+    'Hey Jarvis, are you there? please open YouTube and search Qatari club',
+    'yeah jarvis can you hear me now open notepad',
+  ]) {
+    const got = detectFeature(said);
+    assert.ok(got, `voice lead-in was not stripped: ${said}`);
+  }
+  f = detectFeature('Yes, can you hear me open YouTube and search Qatari club?');
+  assert.deepEqual({ k: f.kind, m: f.mode, s: f.site, q: f.query }, { k: 'browser', m: 'search', s: 'youtube', q: 'Qatari club' });
+  assert.equal(detectFeature('yeah jarvis can you hear me now open notepad').kind, 'app_open');
 });
 
 test('v1.7.0 apps, skill refs and scheduler helpers', async () => {
@@ -777,6 +793,8 @@ test('v1.7.0 Computer Safe Guard only asks for important actions: browser/app op
     const blocked = await sseChat('open youtube and search iron man');
     assert.equal(blocked.done.feature, 'browser');
     assert.match(blocked.done.text, /Lockdown blocked/);
+    // v1.9.4: the refusal tells the user how to allow it instead of a dead-end technical line
+    assert.match(blocked.done.text, /Switch Computer Safe to the Guard form/);
     assert.equal(ran.length, before);
     assert.equal((await get('/api/approvals')).approvals.length, 0);
     await post('/api/settings', { mode: 'safe', tier: 'standard' });
@@ -1001,4 +1019,19 @@ test('v1.9.3 single RAM chat: one conversation, no delete, cleared on shutdown, 
   assert.match(orch, /persist = true/);
   assert.match(orch, /autoCloudBackup\(\);/);
   assert.match(orch, /function autoCloudBackup\(\)/);
+});
+
+test('v1.9.4 live-session fixes: honest fallback note and refusal override', async () => {
+  const orch = fs.readFileSync(new URL('../src/core/orchestrator.js', import.meta.url), 'utf8');
+  const feat = fs.readFileSync(new URL('../src/features/index.js', import.meta.url), 'utf8');
+  // the blocked-tool result tells the model explicitly not to claim the action happened
+  assert.match(orch, /The action was BLOCKED and did NOT happen/);
+  // when the reasoning model failed and a local fallback answered, the reply says so (chat + voice)
+  assert.match(orch, /reasoningTriedAndFailed/);
+  assert.match(orch, /the strong reasoning model is offline, so this reply came from the local fallback/);
+  // a turn whose tool calls were all refused cannot end with the model's claimed success
+  assert.match(orch, /blockedSteps\.length && !okSteps\.length && lastBlockedReason/);
+  // Lockdown refusals point to the way out; voice chatter is stripped before feature detection
+  assert.match(feat, /Switch Computer Safe to the Guard form/);
+  assert.match(feat, /can\\s\+you\|could\\s\+you\|would\\s\+you\|will\\s\+you\|do\\s\+you\|did\\s\+you\)\\s\+\(\?:hear\|see\)\\s\+me/);
 });

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.4 - Live-session fixes: honest fallback note, voice lead-ins, clearer refusals
+- **Reasoning model offline is now stated in the reply** (`src/core/orchestrator.js`): when the task router was attempted and every reasoning model failed (e.g. the Arcode Freebuff bridge answers 422 "not connected"), J.A.R.V.I.S answers with the small local fallback model and now appends a plain note saying so ("the strong reasoning model is offline, so this reply came from the local fallback ... any action it claims may not have run"). Chat and voice users are no longer left trusting a fabricated answer from the fallback model.
+- **Voice chatter is stripped before feature detection** (`src/features/index.js` `stripLead`): transcripts like "Yes, can you hear me open YouTube and search Qatari club?" now reduce to the command and run the browser fast-path instead of falling through to the local model. Peels yes/no/ok/sure, "hey Jarvis", "can/could/did you hear me", "are you there", "please/can you/now" in a loop.
+- **Blocked actions can no longer be reported as done** (`src/core/orchestrator.js`): the tool result handed back to the model marks a blocked call as "BLOCKED and did NOT happen"; a model reply that claims success after only-refused tool calls is overridden with the refusal reason. This stops stale "Lockdown blocked ..." text or "Done" from being echoed when the action never ran.
+- **Lockdown refusals say how to allow the action** (`src/features/index.js`, `src/core/orchestrator.js`): "Computer Safe Lockdown blocked browser: dangerous tools are disabled in the Lockdown form. Switch Computer Safe to the Guard form, or turn on No Restriction, to allow it."
+- **Tests**: added v1.9.4 regression assertions (voice lead-in detection, Guard/Lockdown guidance, blocked-only override, fallback note). `npm test` -> **41 passed, 0 failed**.
+- **Setup**: `install.ps1` latest fallback moved to `1.9.4`; `jarvis-1.9.4-setup.zip` attached to the v1.9.4 release.
+
 ## 1.9.3 - Comfortable single RAM chat + cloud backup
 - **One chat only, in laptop memory**: J.A.R.V.I.S now keeps exactly one conversation. It lives in RAM while the app runs and is erased automatically at shutdown and at every boot (`sessions.clear()` in `src/server.js`, `VACUUM` in `src/memory/store.js`), so chats can never pile up on disk. The `+ New` button and the session picker are gone; `POST /api/sessions` returns the same live chat and `DELETE /api/sessions/:id` is refused with 403 — the chat cannot be deleted by hand.
 - **Background jobs never pollute chat**: `runTurn` takes `persist` (default true); feature/scheduler background runs pass `persist: false`, so they never create a second session or write into the live chat.

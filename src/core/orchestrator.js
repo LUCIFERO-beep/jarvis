@@ -237,6 +237,8 @@ export async function runTurn({ sessionId, input, agentId = 'main', onEvent = ()
   };
 
   let lastVisible = '';
+  let lastBlockedReason = '';
+  let reasoningTriedAndFailed = false;
   let exhausted = true;
   for (let step = 0; step < heavySteps; step++) {
     const isFirst = step === 0;
@@ -264,6 +266,7 @@ export async function runTurn({ sessionId, input, agentId = 'main', onEvent = ()
         trace.push({ kind: 'reasoning', model: r.model, ms: r.ms, attempts: r.attempts });
       } else {
         routerDead = true;
+        reasoningTriedAndFailed = true;
         onEvent({ type: 'route', route: 'local-fallback', error: r.error, attempts: r.attempts, ms: Date.now() - t0 });
         onEvent({ type: 'status', phase: 'reasoning', text: `Reasoning model unavailable (${String(r.error || 'offline').slice(0, 70)}) — using ${local?.model || 'local model'}`, done: true });
         trace.push({ kind: 'reasoning-failed', attempts: r.attempts });
@@ -326,6 +329,7 @@ export async function runTurn({ sessionId, input, agentId = 'main', onEvent = ()
     const started = Date.now();
     if (blocked) {
       log('safe', 'blocked', tool, blocked);
+      lastBlockedReason = blocked;
       out = { denied: true, blocked: true, reason: blocked };
     } else if (!def) {
       out = { error: `unknown tool: ${tool}. Available: ${[...toolRegistry.keys()].join(', ')}` };
@@ -352,8 +356,9 @@ export async function runTurn({ sessionId, input, agentId = 'main', onEvent = ()
 
     messages.push({ role: 'assistant', content: text });
     const guardNote = ok || blocked || out?.denied ? '' : ` The tool failed - read the error and fix the cause.`;
+    const blockNote = blocked ? ' The action was BLOCKED and did NOT happen: say so plainly and do not claim it was done.' : '';
     const uiNote = laptop ? ' Computer tools (computer_*) are not available on this model; use shell/PowerShell or browser tools instead.' : '';
-    messages.push({ role: 'user', content: `Result of ${tool}:\n${resultForModel(out)}\n\nContinue the task. If it is finished, give the final answer to the user without another tool call.${guardNote}${uiNote}` });
+    messages.push({ role: 'user', content: `Result of ${tool}:\n${resultForModel(out)}\n\nContinue the task. If it is finished, give the final answer to the user without another tool call.${guardNote}${blockNote}${uiNote}` });
     if (isHeavyTool(tool)) heavyTurn = true;
     if (laptop) heavyTurn = false; // the tiny local model must never lead a computer session; the reasoning model does
     finalText = visible || finalText;
@@ -363,6 +368,24 @@ export async function runTurn({ sessionId, input, agentId = 'main', onEvent = ()
   if (plan.steps.length && lastVisible && !finalText.includes(lastVisible)) finalText = lastVisible;
   if (exhausted && plan.steps.length && routerDead === false) {
     finalText = (lastVisible ? lastVisible + '\n\n' : '') + 'Reached the tool-step limit before finishing. Narrow the task and I will continue.';
+  }
+  // A turn whose every tool call was refused must never end with a model-claimed success
+  // ("Done — the steps above completed." or echoed text): report the refusal and how to lift it.
+  {
+    const blockedSteps = trace.filter(t => t.blocked);
+    const okSteps = trace.filter(t => t.ok);
+    if (blockedSteps.length && !okSteps.length && lastBlockedReason) {
+      finalText = /^Computer Safe Lockdown blocked/i.test(lastBlockedReason)
+        ? `${lastBlockedReason}. Switch Computer Safe to the Guard form, or turn on No Restriction, to allow it.`
+        : lastBlockedReason;
+    }
+  }
+  // When the strong reasoning model was attempted and unreachable, the reply came from the small
+  // local fallback (which can invent actions or echo earlier turns). Say so in the reply itself,
+  // so chat and voice users both hear it instead of trusting a fabricated answer.
+  if (reasoningTriedAndFailed && !usedReasoning && finalText) {
+    const fb = local?.model || 'local fallback';
+    finalText = `${finalText}\n\nNote: the strong reasoning model is offline, so this reply came from the local fallback (${fb}) and any action it claims may not have run.`;
   }
   finalText = sanitizeModelText(finalText);
   if (keep) {

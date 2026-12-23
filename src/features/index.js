@@ -30,12 +30,23 @@ const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 
 /** Strip a leading name/greeting and filler from a request. */
 export function stripLead(input) {
-  return clean(
-    String(input || '')
-      .replace(/^\s*(?:hey|hi|hello|ok|okay)?[\s,]*jarvis[\s,!.:-]*/i, '')
-      .replace(/^(?:please|kindly|can you|could you|would you|will you|i want you to|i'd like you to|help me|go ahead and|now)\b[\s,]*/i, '')
-      .replace(/^(?:please|kindly)\b[\s,]*/i, '')
-  );
+  let s = clean(String(input || ''));
+  // Voice transcripts often arrive wrapped in conversational chatter ("Yes, can you hear me
+  // open YouTube and search ..."). Peel those lead-ins until nothing more comes off.
+  const LEAD = [
+    /^(?:yes|yeah|yep|yup|no|nope|ok(?:ay)?|alright|all\s+right|sure|well|so|um+|uh+|hmm+|right|good|great|thanks|thank\s+you|listen)\b[\s,!.;:-]*/i,
+    /^(?:hey|hi|hello|ok(?:ay)?)?[\s,]*jarvis\b[\s,!.:;-]*/i,
+    /^(?:hey|hi|hello)\b[\s,!.:;-]*/i,
+    /^(?:can\s+you|could\s+you|would\s+you|will\s+you|do\s+you|did\s+you)\s+(?:hear|see)\s+me\b[\s,!.;?¿:-]*/i,
+    /^(?:are\s+you\s+(?:there|listening|awake|ready|ok(?:ay)?|alive)|you\s+there|did\s+you\s+hear\s+(?:me|that)|can\s+you\s+understand\s+me)\b[\s,!.;?¿:-]*/i,
+    /^(?:please|kindly|can\s+you|could\s+you|would\s+you|will\s+you|i\s+want\s+you\s+to|i'd\s+like\s+you\s+to|help\s+me|go\s+ahead\s+and|now)\b[\s,]*/i,
+  ];
+  for (let round = 0; round < 6; round++) {
+    const before = s;
+    for (const re of LEAD) s = clean(s.replace(re, ''));
+    if (s === before) break;
+  }
+  return s;
 }
 
 const OPEN_VERB_RE = /^(?:open|launch|start|run|go\s+to|goto|navigate\s+to|visit|browse\s+to|pull\s+up|bring\s+up|show\s+me|take\s+me\s+to|load|play)\b[\s,:]*/i;
@@ -477,7 +488,12 @@ async function act(tool, args, gateCtx, summary) {
 
 function blockedReply(out, tool) {
   if (!out) return null;
-  if (out.blocked) return out.reason || `Blocked by Computer Safe Lockdown (${tool}).`;
+  if (out.blocked) {
+    const why = out.reason || `Blocked by Computer Safe Lockdown (${tool}).`;
+    return /^Computer Safe Lockdown blocked/i.test(why)
+      ? `${why}. Switch Computer Safe to the Guard form, or turn on No Restriction, to allow it.`
+      : why;
+  }
   if (out.denied) return `You declined the ${tool} action, so I did not do it.`;
   if (out.error) return `That did not work: ${out.error}`;
   return null;
