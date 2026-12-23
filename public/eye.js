@@ -391,6 +391,7 @@ void main()
   const X = new Spring(0, 7.5, .92), Y = new Spring(0, 7.5, .92), R = new Spring(26, 8.5, .9);
   const pupil = new Spring(.36, 13, .7), voiceS = new Spring(0, 10, .9), ign = new Spring(0, 9, 1), work = new Spring(0, 5, 1), look = new Spring(0, 5, .9), lookY = new Spring(0, 5, .9);
   let bootT = -1, deepT = -1, relaxT = -1, turn = 0, run = 0, level = 0, mine = false, flash = 0;
+  let morphT = -1, morphDir = 1, morphSeq = 0; const MORPH_DUR = .95;
   let bootClock = null, deepClock = null; const fired = new Set();
   let rHud = 84, bootR = 116, curRaf = 0, lastTs = 0, started = false, inited = false, preloaded = null;
   const histBuf = new Float32Array(96); let histT = 0;
@@ -458,6 +459,12 @@ void main()
     home(); ensureLoop();
   }
   function setDeep(on) { if (on) deepen(); else relax(); }
+  /* Mode / form switch transition: the eye whirls a full turn, pops, flashes and sends a
+     shockwave out in the new look's colour (drawn in draw() while morphT >= 0). */
+  function morphEye() {
+    if (state.still || !state.ready || bootT >= 0) return;
+    morphT = 0; morphDir = (morphSeq++ % 2) ? -1 : 1;
+  }
   function setMode(m) {
     const next = m === 'unrestricted' || m === 'sharingan' ? m : 'safe';
     if (next === state.mode) return;
@@ -465,6 +472,7 @@ void main()
     // starts clean in its own idle look instead of inheriting the previous mode's unlock.
     if (state.deep) relax();
     state.mode = next;
+    if (state.ready) { morphEye(); sfx('shift', .62); }
     if (state.still) renderOnce();
     ensureLoop();
   }
@@ -477,6 +485,11 @@ void main()
     // form never inherits the previous form's spin/flood (Eternal swaps the whole iris shader).
     if (state.deep) relax();
     state.tier = next;
+    if (state.ready) {
+      morphEye();
+      if (next === 'awakened') { sfx('reveal', .62); sfx('tick', .30); }
+      else { sfx('dismiss', .62); sfx('tick', .30); }
+    }
     if (state.still) renderOnce();
     ensureLoop();
   }
@@ -498,11 +511,12 @@ void main()
       if (deepT >= Cue.DeepEnd) { deepT = Cue.DeepEnd; deepClock = null; fire('set'); }
     }
     if (relaxT >= 0 && (relaxT += w) > Cue.RelaxEnd) relaxT = -1;
-    turn += dt * ((state.mode === 'sharingan' ? 1.9 : state.mode === 'unrestricted' ? 1.5 : state.eye === 'listening' ? 1.15 : 1) * (state.tier === 'awakened' ? 1.25 : 1) + (deepT >= 0 ? 1.4 : 0));
+    if (morphT >= 0) { morphT += w; if (morphT >= MORPH_DUR) morphT = -1; }
+    turn += dt * ((state.mode === 'sharingan' ? 1.9 : state.mode === 'unrestricted' ? 1.5 : state.eye === 'listening' ? 1.15 : 1) * (state.tier === 'awakened' ? 1.25 : 1) + (deepT >= 0 ? 1.4 : 0) + (morphT >= 0 ? morphDir * 30 * Math.pow(1 - sat(morphT / MORPH_DUR), 3) : 0));
     if (state.eye === 'thinking' || state.deep || state.mode !== 'safe') run += dt * (.35 + .65 * sat((deepT >= 0 ? deepT : 1) / Cue.Peak)) * (state.mode === 'sharingan' ? 1.6 : state.mode === 'unrestricted' ? 1.35 : 1) * (state.tier === 'awakened' ? 1.3 : 1);
     if (state.eye === 'listening' || state.eye === 'speaking') { histT += dt; while (histT > .022) { histT -= .022; histBuf.copyWithin(1, 0, 95); histBuf[0] = level; } }
     else if (level > 0) { level = 0; histBuf.fill(0); }
-    return !(X.still && Y.still && R.still && pupil.still && voiceS.still && ign.still && work.still && look.still && lookY.still) || bootT >= 0 || deepT >= 0 || relaxT >= 0 || state.eye !== 'ambient' || state.deep;
+    return !(X.still && Y.still && R.still && pupil.still && voiceS.still && ign.still && work.still && look.still && lookY.still) || bootT >= 0 || deepT >= 0 || relaxT >= 0 || morphT >= 0 || state.eye !== 'ambient' || state.deep;
   }
 
   /* ------------------------------------- draw (Oculus.Draw) ------------------------------------- */
@@ -530,6 +544,7 @@ void main()
        Kira burst (no wheel/tomoe at all), Sharingan awakens the Mangekyō pinwheel with the full
        deep choreography (cages, spin + blade motion-blur, shockwaves, slash flares). */
     const deep = d >= 0;
+    const morphing = morphT >= 0, mo = morphing ? sat(morphT / MORPH_DUR) : 1;
     const rise = deep ? sat((d - Cue.Unlock) / .62) : 0;
     const flood = deep ? (safe ? rise : unrestricted ? 1 : Math.min(1, .86 + .14 * rise))
       : (unrestricted ? 1 : sharingan ? (awk ? .93 : .86) : sat(back * 1.6));
@@ -550,11 +565,13 @@ void main()
     let fl = 0;
     if (d >= 0) { fl = d >= Cue.Peak ? Math.exp(-(d - Cue.Peak) / .22) : d > Cue.Spin ? .30 * run_ * run_ : 0; for (const k of Cue.DeepCage) if (d > k) fl = Math.max(fl, .28 * Math.exp(-(d - k) / .10)); }
     if (boot_ && t >= Cue.Ignite) fl = Math.max(fl, Math.exp(-(t - Cue.Ignite) / .16));
+    if (morphing) fl = Math.max(fl, .85 * Math.pow(1 - mo, 2.4));
     flash = fl;
     let kn = 0;
     if (boot_) { [...Cue.Cage, ...Cue.Gimbal, Cue.Lens].forEach((k, i) => { kn += knock(t, k) * (i % 2 === 0 ? 1 : -1); }); }
     if (d >= 0) { for (const k of [...Cue.DeepCage, Cue.Unlock]) kn += knock(d, k) * .7; kn += knock(d, Cue.Peak) * 1.8; }
     if (relaxT >= 0) kn += knock(relaxT, Cue.RelaxLock);
+    if (morphing) kn += Math.sin(mo * Math.PI * 3) * (1 - mo) * 1.1 * morphDir;
     if (state.still) kn = 0;
     const sway = state.still ? 0 : Math.sin(turn * 2.2) * .07 * (state.eye !== 'ambient' || state.deep || state.mode !== 'safe' ? 1 : 0);
     /* Palette per mode/state: Computer Safe idles emerald, listening ice-cyan, thinking amber,
@@ -575,7 +592,8 @@ void main()
     }
     const tone = lerp4(baseTone, Tone.Crimson, flood), pale = lerp4(basePale, [1, .62, .56, 1], flood);
     const gx = look.v * .36 + sway * .5, gy = lookY.v * .30;
-    const pose = mulAll(scaleM(s, s, 1), rotY(-gx * .85 + kn * .05), rotX(gy * .85 + kn * .035), transM(X.v + kn * 1.2 * s * 2, Y.v, kn * 14 * s));
+    const pop = morphing ? 1 + .12 * Math.sin(mo * Math.PI) : 1;
+    const pose = mulAll(scaleM(s * pop, s * pop, 1), rotY(-gx * .85 + kn * .05), rotX(gy * .85 + kn * .035), transM(X.v + kn * 1.2 * s * 2, Y.v, kn * 14 * s));
     const lit = ign.v, presence = boot_ ? sat(t / .35) : 1;
     const I = I4;
     const thin = () => small ? 3.2 : Math.max(1.1, 1.25 / s);
@@ -602,7 +620,7 @@ void main()
     };
 
     /* two tilted orbits: the far half is drawn now, the near half after the ball */
-    const swing = d >= 0 ? ease((d - .3) / 1.2) : Math.max(back, unrestricted ? .85 : sharingan ? .95 : 0);
+    const swing = d >= 0 ? ease((d - .3) / 1.2) : Math.max(back, (unrestricted ? .85 : sharingan ? .95 : 0) * (morphing ? ease(mo) : 1));
     const Orbits = (near) => {
       // Sharingan and No Restriction (Kira / Awakened Kira) draw the two tilted electron-style orbits.
       if (swing < .01 || small) return;
@@ -733,6 +751,15 @@ void main()
         }
       }
     }
+    /* mode / form switch transition: shockwave pair in the new eye's colour, plus a counter-
+       rotating rim glint swept in the switch direction. */
+    if (morphing && !state.still) {
+      const u = mo, fade = (1 - u) * (1 - u);
+      Ring(102 + 150 * out4(u), 4.4 * (1 - u) + .7, 0, 1, al(tone, fade * .95), .80, -11, I);
+      Ring(102 + 205 * out4(u), 2.4 * (1 - u) + .5, 0, 1, al(pale, fade * .60), .50, -11, I);
+      if (awk) Ring(102 + 250 * out4(u), 2.0 * (1 - u) + .4, 0, 1, al([.86, .38, 1, 1], fade * .55), .45, -11, I);
+      Ring(112, 2.6, fract(-morphDir * mo * 1.4), .22, al(tone, fade * .85), .70, 3, I, 1);
+    }
     /* light leaves the eye in a streak when a mark lands and when the wheel locks */
     if (flood > .2 && d >= 0) { const stv = Math.max(flash, .13 * flood); quad('flare', X.v - R.v * 3.6, Y.v - R.v * .62, R.v * 7.2, R.v * .9, al(Tone.Crimson, sat(stv * 1.1)), [.16 + .22 * flash, -.9, 0, 0], [], [], -30 * s); }
     if (unrestricted) {
@@ -811,17 +838,34 @@ void main()
     try { const r = await fetch('/sounds/' + name + '.wav'); if (!r.ok) return; const ab = await r.arrayBuffer(); const b = await ctx.decodeAudioData(ab); bufs.set(name, b); } catch { }
   }
   function preload() { const ctx = audio(); if (!ctx) return Promise.resolve(); return Promise.all(PRELOAD.map(load)).catch(() => { }); }
-  /* plays a cue; returns a clock (seconds of that sound actually heard) for motion to follow, or null without audio */
-  function sfx(name, vol = .8) {
-    const ctx = audio(); if (!ctx) return null;
-    if (ctx.state !== 'running') { ctx.resume().catch(() => { }); return null; }
-    let buf = bufs.get(name); if (!buf) { load(name); return null; }
+  function playBuf(ctx, name, vol) {
+    const buf = bufs.get(name); if (!buf) return null;
     try {
       const src = ctx.createBufferSource(); src.buffer = buf; const g = ctx.createGain(); g.gain.value = vol; src.connect(g); g.connect(ctx.destination);
       const when = ctx.currentTime + .015; src.start(when);
       return () => clamp(ctx.currentTime - when, 0, buf.duration);
     } catch { return null; }
   }
+  /* plays a cue; returns a clock (seconds of that sound actually heard) for motion to follow, or null without audio.
+     If the AudioContext is still suspended (before the first user gesture) the cue is queued and played on resume. */
+  function sfx(name, vol = .8) {
+    const ctx = audio(); if (!ctx) return null;
+    if (!bufs.has(name)) {
+      const go = () => load(name).then(() => { if (ctx.state === 'running') playBuf(ctx, name, vol); });
+      if (ctx.state !== 'running') ctx.resume().then(go).catch(() => { }); else go();
+      return null;
+    }
+    if (ctx.state !== 'running') { ctx.resume().then(() => playBuf(ctx, name, vol)).catch(() => { }); return null; }
+    return playBuf(ctx, name, vol);
+  }
+  /* catch the first click / key so audio is unlocked before the first mode switch cue arrives */
+  const wakeAudio = () => {
+    const ctx = audio(); if (!ctx) return;
+    if (ctx.state !== 'running') ctx.resume().catch(() => { });
+    for (const n of PRELOAD) if (!bufs.has(n)) load(n);
+  };
+  window.addEventListener('pointerdown', wakeAudio, { capture: true, passive: true });
+  window.addEventListener('keydown', wakeAudio, { capture: true, passive: true });
 
   /* ------------------------------------- public API ------------------------------------- */
   function startWhenVisible() {
@@ -840,6 +884,7 @@ void main()
     get mode() { return state.mode; },
     get tier() { return state.tier; },
     get deep() { return state.deep; },
+    get morphing() { return morphT >= 0; },
     get booting() { return bootT >= 0; },
     setVisible(on) {
       state.visible = !!on;

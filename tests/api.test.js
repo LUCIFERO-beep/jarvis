@@ -907,3 +907,34 @@ test('v1.9.0 No Restriction eye is Kira / Awakened Kira again, with electron orb
   assert.match(eye, /float madaraArm\(vec2 q\)/);
   assert.match(eye, /if \(uMood\.w > 1\.5\) \{/);
 });
+
+test('v1.9.2 mode and form switches animate the eye and play sound cues', async () => {
+  const eye = fs.readFileSync(new URL('../public/eye.js', import.meta.url), 'utf8');
+  const js = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  // transition state + helper
+  assert.match(eye, /let morphT = -1, morphDir = 1, morphSeq = 0; const MORPH_DUR = \.95;/);
+  assert.match(eye, /function morphEye\(\) \{/);
+  assert.match(eye, /if \(state\.ready\) \{ morphEye\(\); sfx\('shift', \.62\); \}/);
+  assert.match(eye, /if \(state\.ready\) \{\n      morphEye\(\);\n      if \(next === 'awakened'\) \{ sfx\('reveal', \.62\); sfx\('tick', \.30\); \}/);
+  assert.match(eye, /else \{ sfx\('dismiss', \.62\); sfx\('tick', \.30\); \}/);
+  // draw uses the transition: pop, flash, shockwave rings + rim glint
+  assert.match(eye, /const morphing = morphT >= 0, mo = morphing \? sat\(morphT \/ MORPH_DUR\) : 1;/);
+  assert.match(eye, /if \(morphing\) fl = Math\.max\(fl, \.85 \* Math\.pow\(1 - mo, 2\.4\)\);/);
+  assert.match(eye, /if \(morphing && !state\.still\) \{/);
+  assert.match(eye, /Ring\(102 \+ 150 \* out4\(u\), 4\.4 \* \(1 - u\) \+ \.7, 0, 1, al\(tone, fade \* \.95\), \.80, -11, I\);/);
+  assert.match(eye, /Ring\(112, 2\.6, fract\(-morphDir \* mo \* 1\.4\), \.22, al\(tone, fade \* \.85\), \.70, 3, I, 1\);/);
+  // loop keeps running while morphing
+  assert.match(eye, /relaxT >= 0 \|\| morphT >= 0 \|\| state\.eye/);
+  assert.match(eye, /get morphing\(\) \{ return morphT >= 0; \}/);
+  // sound cues exist on disk (the names used by the switch)
+  for (const n of ['shift', 'reveal', 'dismiss', 'tick']) assert.ok(fs.existsSync(new URL('../public/sounds/' + n + '.wav', import.meta.url)), 'sound ' + n);
+  // suspended AudioContext: cues are queued until resume; first gesture wakes audio
+  assert.match(eye, /if \(ctx\.state !== 'running'\) \{ ctx\.resume\(\)\.then\(\(\) => playBuf\(ctx, name, vol\)\)\.catch\(\(\) => \{ \}\); return null; \}/);
+  assert.match(eye, /window\.addEventListener\('pointerdown', wakeAudio, \{ capture: true, passive: true \}\);/);
+  assert.match(eye, /window\.addEventListener\('keydown', wakeAudio, \{ capture: true, passive: true \}\);/);
+  // app click handlers route through ItachiEye.setMode/setTier (applyModeUi)
+  assert.ok(js.includes("$$('#modeSwitch [data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));"));
+  assert.ok(js.includes("$$('#tierSwitch [data-tier]').forEach(b => b.addEventListener('click', () => setTier(b.dataset.tier)));"));
+  assert.ok(js.includes('if (window.ItachiEye && window.ItachiEye.setMode) window.ItachiEye.setMode(m);'));
+  assert.ok(js.includes('if (window.ItachiEye && window.ItachiEye.setTier) window.ItachiEye.setTier(t);'));
+});
