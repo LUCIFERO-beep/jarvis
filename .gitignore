@@ -1,0 +1,15 @@
+node_modules/
+data/
+logs/
+*.log
+shot-*.png
+dom.txt
+dom-err.txt
+out.log
+err.log
+artifacts/
+*.tmp
+hud-*.png
+probe-*.mjs
+repro-*.mjs
+dist/

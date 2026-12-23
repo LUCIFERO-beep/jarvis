@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>J.A.R.V.I.S</title>
+<link rel="stylesheet" href="/styles.css" />
+<link rel="icon" href="/favicon.svg" />
+<link rel="manifest" href="/manifest.json" />
+<meta name="theme-color" content="#04101c" />
+<script>
+  try {
+    if (new URLSearchParams(location.search).get('overlay') === '1' || window.jarvisOverlay) {
+      document.documentElement.classList.add('overlay');
+    }
+  } catch (e) {}
+</script>
+</head>
+<body data-view="chat">
+<div class="frame" aria-hidden="true">
+  <svg class="screenframe" viewBox="0 0 1920 1080" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="fgA" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#a9ecff"/><stop offset=".3" stop-color="#4f9fc8"/>
+        <stop offset=".52" stop-color="#2f6f96"/><stop offset=".74" stop-color="#4f9fc8"/><stop offset="1" stop-color="#a9ecff"/>
+      </linearGradient>
+      <linearGradient id="fgB" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#f0fdff"/><stop offset=".5" stop-color="#9ee6ff"/><stop offset="1" stop-color="#f0fdff"/>
+      </linearGradient>
+    </defs>
+    <polygon points="112,9 1808,9 1911,112 1911,968 1808,1071 112,1071 9,968 9,112" fill="none" stroke="url(#fgA)" stroke-width="1.2" opacity=".6" vector-effect="non-scaling-stroke"/>
+    <polygon points="124,24 1796,24 1896,124 1896,956 1796,1056 124,1056 24,956 24,124" fill="none" stroke="#82d8ff" stroke-width="1" opacity=".2" vector-effect="non-scaling-stroke"/>
+    <path d="M150 9H800M1120 9H1770M150 1071H800M1120 1071H1770" stroke="url(#fgB)" stroke-width="2.4" opacity=".85" vector-effect="non-scaling-stroke"/>
+    <path d="M9 230V430M9 650V850M1911 230V430M1911 650V850" stroke="#d7f8ff" stroke-width="2" opacity=".75" vector-effect="non-scaling-stroke"/>
+    <path d="M960 9V25M960 1055V1071M112 8L64 8L8 64L8 112M1808 8L1856 8L1912 64L1912 112M112 1072L64 1072L8 1016L8 968M1808 1072L1856 1072L1912 1016L1912 968" stroke="#bdefff" stroke-width="1.3" opacity=".7" vector-effect="non-scaling-stroke"/>
+    <path d="M150 24L92 24L24 92L24 150M1770 24L1828 24L1896 92L1896 150M150 1056L92 1056L24 988L24 930M1770 1056L1828 1056L1896 988L1896 930" stroke="#7fd2ff" stroke-width="1" opacity=".35" vector-effect="non-scaling-stroke"/>
+    <path class="scanline" d="M250 1063H1660" stroke="#e8fcff" stroke-width="1.5" stroke-dasharray="70 430" opacity=".85" vector-effect="non-scaling-stroke"/>
+    <g fill="#cfeeff" opacity=".6">
+      <rect x="196" y="1036" width="3" height="10"/><rect x="203" y="1030" width="3" height="16"/><rect x="210" y="1024" width="3" height="22"/>
+      <rect x="1700" y="1036" width="3" height="10"/><rect x="1707" y="1031" width="3" height="15"/><rect x="1714" y="1026" width="3" height="20"/>
+    </g>
+  </svg>
+  <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+  <span class="side l"></span><span class="side r"></span>
+  <span class="edge top"></span><span class="edge bottom"></span>
+</div>
+
+<header class="topbar">
+  <div class="top-left">
+    <button class="pill pillbtn" id="btnVoice" title="Voice input (Ctrl+Alt+J)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg>
+      <span id="voicePill">Microphone closed</span>
+    </button>
+    <span class="pill" id="pillModel"><i class="dot"></i><span>no provider</span></span>
+    <button class="pill pillbtn icononly" id="btnMinimize" title="Minimize to the voice line at the top of the screen (Ctrl+Alt+Shift+H)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/><path d="M5 20h14"/></svg>
+    </button>
+  </div>
+  <div class="top-center">
+    <div class="wordmark"><span>J.A.R.V.I.S</span></div>
+    <div class="clockpanel">
+      <div class="clock" id="clock">--:-- --</div>
+      <div class="dateline" id="dateLine">&nbsp;</div>
+    </div>
+  </div>
+  <div class="top-right">
+    <div class="modeswitch" id="modeSwitch" role="group" aria-label="Assistant mode">
+      <button type="button" data-mode="safe" title="Computer Safe Mode: ask before dangerous actions; destructive commands blocked">Computer Safe</button>
+      <button type="button" data-mode="unrestricted" title="No Restriction Mode: run every tool without asking">No Restriction</button>
+      <button type="button" data-mode="sharingan" title="Sharingan Mode: reverse-engineering focus — every tool without asking plus re_analyze / re_strings / re_disasm">Sharingan</button>
+    </div>
+    <div class="modeswitch tierswitch" id="tierSwitch" role="group" aria-label="Mode form">
+      <button type="button" data-tier="standard" title="Standard form">Standard</button>
+      <button type="button" data-tier="awakened" title="Awakened form">Awakened</button>
+    </div>
+    <span class="pill" id="pillNet"><i class="dot"></i><span>local</span></span>
+    <span class="pill pillbatt" id="pillBatt"><i class="dot"></i><span>Battery —</span></span>
+  </div>
+</header>
+
+<div class="shell">
+  <!-- LEFT TELEMETRY COLUMN (home only) -->
+  <aside class="hudcol left">
+    <section class="hud-panel">
+      <div class="ph"><h3>System Status</h3><span class="ph-x">×</span></div>
+      <div class="stat">
+        <div class="stat-top"><span class="stat-l"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9.5 2.5v3M14.5 2.5v3M9.5 18.5v3M14.5 18.5v3M2.5 9.5h3M2.5 14.5h3M18.5 9.5h3M18.5 14.5h3"/></svg>Processor</span><b id="stCpuVal">--</b></div>
+        <div class="segbar" id="stCpuBar"></div>
+      </div>
+      <div class="stat">
+        <div class="stat-top"><span class="stat-l"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 11v2M11 11v2M15 11v2M7 17v3M12 17v3M17 17v3"/></svg>Memory</span><b id="stMemVal">--</b></div>
+        <div class="segbar" id="stMemBar"></div>
+      </div>
+      <div class="stat">
+        <div class="stat-top"><span class="stat-l"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16v4"/></svg>Graphics</span><b id="stGpuVal">--</b></div>
+        <div class="segbar" id="stGpuBar"></div>
+      </div>
+      <div class="stat">
+        <div class="stat-top"><span class="stat-l" id="stDiskLabel"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3"/><circle cx="8" cy="12" r="1.1"/><path d="M13 12h5"/></svg><span>Drive C</span></span><b id="stDiskVal">--</b></div>
+        <div class="segbar" id="stDiskBar"></div>
+      </div>
+      <div class="netrow"><span>↓ Down <b id="stDown">—</b></span><span>↑ Up <b id="stUp">—</b></span></div>
+    </section>
+
+    <section class="hud-panel cores">
+      <div class="ph"><h3>Processor Cores</h3><span class="phmeta" id="coreMeta">— threads</span><span class="ph-x">×</span></div>
+      <canvas id="coresCanvas"></canvas>
+      <div class="cap">Height is load, depth is the last seconds</div>
+    </section>
+
+    <section class="hud-panel voicepanel">
+      <div class="ph"><h3>Voice Assistant</h3><span class="ph-x">×</span></div>
+      <div class="voice-wrap">
+        <button class="mic-orb" id="btnVoice2" title="Talk">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg>
+        </button>
+        <div class="voice-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="voice-state" id="voiceState">Ready</div>
+      <div class="voice-modes">
+        <button type="button" class="ghost" id="btnVoiceMode" title="Voice mode: keep listening, answer aloud, minimize to the voice line (Ctrl+Alt+Shift+V)">Voice mode</button>
+        <button type="button" class="ghost" id="btnMinimize2" title="Minimize to the voice line (Ctrl+Alt+Shift+H)">Minimize</button>
+      </div>
+      <div class="voice-voiceopts">
+        <label class="check" title="When the wake word is heard, answer and keep listening"><input type="checkbox" id="chkWake" /> Wake word</label>
+        <label class="check" title="Read replies aloud in voice mode"><input type="checkbox" id="chkSpeak" /> Speak replies</label>
+      </div>
+      <div class="voice-foot">
+        <div class="voice-hint">Ctrl+Alt+J to talk · Ctrl+Alt+Shift+H to minimize</div>
+        <div class="voice-langs" id="voiceLangs" role="group" aria-label="Speech recognition language">
+          <button type="button" data-vlang="en-US" title="Recognise English speech">EN</button>
+          <button type="button" data-vlang="ta-IN" title="தமிழ் பேச்சை அடையாளம் காண்க">தமிழ்</button>
+        </div>
+      </div>
+    </section>
+  </aside>
+
+  <main class="stage">
+    <!-- HOME / CHAT -->
+    <section class="view active" id="view-chat">
+      <div class="homegrid">
+        <div class="corestage" aria-hidden="true"><canvas id="hudEye"></canvas></div>
+      </div>
+    </section>
+
+    <!-- DASHBOARD (editable widgets) -->
+    <section class="view" id="view-cockpit">
+      <div class="viewhead">
+        <h2>Dashboard</h2>
+        <div class="btnrow" id="dashTools">
+          <button class="ghost" id="btnEditWidgets">Edit widgets</button>
+          <label class="inline">Accent <input type="color" id="accentPick" value="#4c9aff" /></label>
+          <button class="ghost danger" id="btnResetWidgets">Reset layout</button>
+        </div>
+      </div>
+      <div id="widgetBoard" class="board"></div>
+      <div id="widgetPalette" class="palette" hidden></div>
+    </section>
+
+    <!-- PROVIDERS -->
+    <section class="view" id="view-providers">
+      <div class="viewhead"><h2>AI Providers</h2><span class="hint">any OpenAI-compatible endpoint, local or remote</span></div>
+      <div class="grid2">
+        <div class="panel-flat">
+          <h3>Add Provider</h3>
+          <form id="providerForm" class="form">
+            <label>Type<select name="type" id="provType"></select></label>
+            <div class="hint" id="provHint" style="margin:-4px 0 2px;line-height:1.5"></div>
+            <label>Label<input name="label" placeholder="My endpoint" /></label>
+            <label>Base URL<input name="baseUrl" placeholder="https://..." /></label>
+            <label>API key <span class="muted">(encrypted with Windows DPAPI, stored only on this PC)</span><input name="apiKey" type="password" autocomplete="off" /></label>
+            <label>Default model<input name="model" placeholder="model id" /></label>
+            <div class="btnrow"><button class="primary">Add Provider</button><button type="button" class="ghost" id="btnDetect">Detect Local Servers</button></div>
+          </form>
+        </div>
+        <div class="panel-flat"><h3>Configured</h3><div id="providerList" class="list"></div></div>
+      </div>
+      <div class="panel-flat" style="margin-top:16px">
+        <h3>Task Router <span class="muted" style="font-weight:400;letter-spacing:0">— complex, multi-step and computer-use requests are reasoned by the strong model; simple ones stay on the active fast local model</span></h3>
+        <div class="grid2">
+          <form id="routerForm" class="form">
+            <label class="check"><input type="checkbox" name="enabled" id="routerEnabled" /> Route complex tasks to the reasoning model</label>
+            <label>Mode<select name="mode" id="routerMode"><option value="auto">Auto — complex tasks only</option><option value="always">Always</option><option value="manual">Manual — never</option></select></label>
+            <label>Reasoning model<input name="model" id="routerModel" placeholder="deepseek/deepseek-v4-flash-fast" /></label>
+            <label>Endpoint<input name="baseUrl" id="routerBaseUrl" placeholder="http://127.0.0.1:4699/v1" /></label>
+            <label>Fallback models <span class="muted">(comma separated)</span><input name="fallbacks" id="routerFallbacks" /></label>
+            <label>Vision model <span class="muted">(optional, for screenshots)</span><input name="visionModel" id="routerVisionModel" placeholder="(none)" /></label>
+            <div class="btnrow"><button class="primary">Save Router</button><button type="button" class="ghost" id="btnRouterProbe">Probe</button></div>
+          </form>
+          <div><div id="routerStatus" class="kv"></div><pre id="routerOut" class="output" style="margin-top:10px" hidden></pre></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AGENTS -->
+    <section class="view" id="view-agents">
+      <div class="viewhead"><h2>Agents</h2><span class="hint">specialists with their own instructions and model</span></div>
+      <div class="grid2">
+        <div class="panel-flat"><h3>Roster</h3><div id="agentList" class="list"></div></div>
+        <div class="panel-flat">
+          <h3>Create Agent</h3>
+          <form id="agentForm" class="form">
+            <label>Name<input name="name" required /></label>
+            <label>Role<input name="role" /></label>
+            <label>System prompt<textarea name="system" rows="5"></textarea></label>
+            <label>Provider<select name="provider" id="agentProvider"><option value="">Active provider</option></select></label>
+            <label>Model<input name="model" placeholder="(provider default)" /></label>
+            <button class="primary">Create</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEATURES HUB (callable from chat and voice, not modes) -->
+    <section class="view" id="view-features">
+      <div class="viewhead"><h2>Features</h2><span class="hint">say it in chat or voice — these are capabilities, not modes</span><button type="button" class="ghost" id="btnFeaturesRefresh">Refresh</button></div>
+      <div id="featureGrid" class="featgrid"><div class="muted">Loading features…</div></div>
+      <div class="panel-flat" style="margin-top:16px">
+        <h3>Try Saying</h3>
+        <div class="chips" id="featureChips">
+          <button type="button" class="chip" data-say="open youtube and search iron man">open youtube and search iron man</button>
+          <button type="button" class="chip" data-say="search skills.sh for kicad">search skills.sh for kicad</button>
+          <button type="button" class="chip" data-say="install kicad-happy from skills.sh">install kicad-happy from skills.sh</button>
+          <button type="button" class="chip" data-say="connect MCP with KiCad">connect MCP with KiCad</button>
+          <button type="button" class="chip" data-say="design a pcb with kicad for an esp32 blinking led">design a pcb with kicad for an esp32 blinking led</button>
+          <button type="button" class="chip" data-say="remind me in 10 minutes to check the build">remind me in 10 minutes to check the build</button>
+          <button type="button" class="chip" data-say="open video editor put this effect here">open video editor put this effect here</button>
+          <button type="button" class="chip" data-say="skydive status">skydive status</button>
+          <button type="button" class="chip" data-say="take a screenshot">take a screenshot</button>
+          <button type="button" class="chip" data-say="open notepad">open notepad</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SKILLS -->
+    <section class="view fsub sub-skills" id="view-skills">
+      <div class="viewhead"><h2>Skills</h2><span class="hint">install, generate, run</span></div>
+      <div class="grid2">
+        <div class="panel-flat"><h3>Installed</h3><div id="skillList" class="list"></div></div>
+        <div class="panel-flat">
+          <h3>Add A Skill</h3>
+          <form id="skillForm" class="form">
+            <label>GitHub repo or skill.json URL<input name="source" placeholder="https://github.com/user/skill" /></label>
+            <button class="primary">Install From GitHub</button>
+          </form>
+          <form id="skillGenForm" class="form" style="margin-top:18px">
+            <label>…or describe one and let the model build it<textarea name="description" rows="3" placeholder="A skill that summarises today's git commits in my projects folder"></textarea></label>
+            <button class="primary">Generate Skill</button>
+          </form>
+          <h3 style="margin-top:18px">skills.sh</h3>
+          <form id="registrySearchForm" class="form">
+            <label>Search skills.sh<input name="q" placeholder="kicad, react, git…" /></label>
+            <button class="primary" type="submit">Search skills.sh</button>
+          </form>
+          <div id="registryResults" class="list" style="margin-top:10px"></div>
+          <form id="registryInstallForm" class="form" style="margin-top:12px">
+            <label>Install ref <span class="muted">(owner/repo, owner/repo@skill, or a search name)</span><input name="ref" placeholder="aklofas/kicad-happy@kicad" /></label>
+            <button class="primary" type="submit">Install From skills.sh</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- MCP -->
+    <section class="view fsub sub-mcp" id="view-mcp">
+      <div class="viewhead"><h2>MCP Servers</h2><span class="hint">stdio and HTTP transports</span></div>
+      <div class="grid2">
+        <div class="panel-flat">
+          <h3>KiCad PCB Preset</h3>
+          <p class="muted">Connects the KiCad MCP Pro server (uvx --from kicad-mcp-pro) so "design a pcb with kicad" creates a real KiCad project, schematic and board.</p>
+          <div class="btnrow"><button type="button" class="primary" id="btnKicadConnect">Connect KiCad MCP</button><button type="button" class="ghost" id="btnKicadDisconnect">Disconnect</button></div>
+          <div id="kicadMcpStatus" class="kv" style="margin-top:12px"></div>
+        </div>
+        <div class="panel-flat">
+          <h3>Add Server</h3>
+          <form id="mcpForm" class="form">
+            <label>Name<input name="name" required /></label>
+            <label>Transport<select name="transport"><option value="stdio">stdio</option><option value="http">http</option></select></label>
+            <label>Command<input name="command" placeholder="npx" /></label>
+            <label>Args <span class="muted">(space separated)</span><input name="args" placeholder="-y @modelcontextprotocol/server-filesystem C:\\" /></label>
+            <label>URL <span class="muted">(http only)</span><input name="url" placeholder="http://127.0.0.1:3001/mcp" /></label>
+            <button class="primary">Add Server</button>
+          </form>
+        </div>
+        <div class="panel-flat"><h3>Servers</h3><div id="mcpList" class="list"></div></div>
+      </div>
+    </section>
+
+    <!-- SKYDIVE -->
+    <section class="view fsub sub-skydive" id="view-skydive">
+      <div class="viewhead"><h2>OpenSkydive</h2><span class="hint">execution bridge and decider</span></div>
+      <div class="grid2">
+        <div class="panel-flat">
+          <h3>Bridge</h3>
+          <form id="skydiveForm" class="form">
+            <label>Base URL<input name="baseUrl" id="skydiveUrl" /></label>
+            <label>Decider<select name="decider" id="skydiveDecider"><option value="auto">auto</option><option value="local">local model</option><option value="remote">OpenSkydive</option></select></label>
+            <label>STT provider<select name="stt" id="skydiveStt"><option value="browser">browser (free)</option><option value="whisper">whisper endpoint</option></select></label>
+            <div class="btnrow"><button class="primary" type="submit">Save</button><button type="button" class="ghost" id="btnProbe">Probe Endpoint</button></div>
+          </form>
+          <div id="skydiveStatus" class="kv" style="margin-top:16px"></div>
+        </div>
+        <div class="panel-flat">
+          <h3>Run A Task</h3>
+          <form id="skydiveRunForm" class="form">
+            <label>Task<textarea name="task" rows="3" placeholder="Audit my downloads folder and report duplicates"></textarea></label>
+            <button class="primary">Execute</button>
+          </form>
+          <pre id="skydiveOut" class="output"></pre>
+        </div>
+        <div class="panel-flat span2"><h3>Activity</h3><div id="skydiveLog" class="list"></div></div>
+      </div>
+    </section>
+
+    <!-- COMPUTER USE -->
+    <section class="view fsub sub-computer" id="view-computer">
+      <div class="viewhead"><h2>Computer</h2><span class="hint">live desktop control — cursor, keyboard, screen, OCR, windows — and what JARVIS sees when it acts</span></div>
+      <div class="grid2">
+        <div class="panel-flat">
+          <h3>Live Desktop</h3>
+          <div id="cuStatus" class="kv"></div>
+          <div class="btnrow" style="margin-top:12px">
+            <button class="ghost" id="btnCuRefresh">Refresh</button>
+            <button class="primary" id="btnCuShot">Screenshot</button>
+            <button class="ghost" id="btnCuShotOcr">Screenshot + OCR</button>
+            <label class="check"><input type="checkbox" id="cuAnnotate" /> Annotate controls</label>
+          </div>
+          <div id="cuShotWrap" class="cu-shotwrap" hidden>
+            <img id="cuShotImg" alt="Desktop screenshot" />
+            <div class="muted">Click anywhere on the image to left-click that exact spot on the desktop.</div>
+            <pre id="cuOcr" class="output" hidden></pre>
+          </div>
+        </div>
+        <div class="panel-flat">
+          <h3>Cursor &amp; Keyboard</h3>
+          <div class="cu-controls">
+            <div class="cu-dpad" id="cuDpad">
+              <span></span><button class="ghost" data-cu="up" title="Move up">↑</button><span></span>
+              <button class="ghost" data-cu="left" title="Move left">←</button><button class="primary" data-cu="click" title="Left click at the cursor">●</button><button class="ghost" data-cu="right" title="Move right">→</button>
+              <span></span><button class="ghost" data-cu="down" title="Move down">↓</button><span></span>
+            </div>
+            <div class="cu-side">
+              <div class="btnrow"><button class="ghost" data-cu="dclick">Double-click</button><button class="ghost" data-cu="rclick">Right-click</button></div>
+              <div class="btnrow"><button class="ghost" data-cu="scrollup">Scroll ↑</button><button class="ghost" data-cu="scrolldown">Scroll ↓</button></div>
+              <form id="cuGotoForm" class="cu-inline"><label>Go to <input id="cuGoX" type="number" min="0" placeholder="x" />,<input id="cuGoY" type="number" min="0" placeholder="y" /></label><button class="ghost">Move</button></form>
+              <form id="cuTypeForm" class="cu-inline"><input id="cuTypeText" placeholder="Type text into the focused window…" autocomplete="off" /><button class="ghost">Type</button></form>
+              <form id="cuKeyForm" class="cu-inline"><input id="cuKeyText" placeholder="Key or combo: enter, ctrl+l, alt+tab…" autocomplete="off" /><button class="ghost">Press</button></form>
+              <form id="cuPasteForm" class="cu-inline"><input id="cuPasteText" placeholder="Paste text (unicode safe)…" autocomplete="off" /><button class="ghost">Paste</button></form>
+            </div>
+          </div>
+          <h3 style="margin-top:16px">Windows</h3>
+          <div id="cuWindows" class="list"><div class="muted">Loading…</div></div>
+        </div>
+        <div class="panel-flat span2"><h3>Actions</h3><div id="cuLog" class="list"><div class="muted">No actions yet.</div></div></div>
+      </div>
+    </section>
+
+    <!-- MEMORY -->
+    <section class="view" id="view-memory">
+      <div class="viewhead"><h2>Memory</h2><span class="hint">local semantic store</span></div>
+      <div class="grid2">
+        <div class="panel-flat">
+          <h3>Remember</h3>
+          <form id="memoryForm" class="form">
+            <label>Text<textarea name="text" rows="3" required></textarea></label>
+            <label>Kind<select name="kind"><option>fact</option><option>preference</option><option>project</option><option>conversation</option></select></label>
+            <button class="primary">Save</button>
+          </form>
+        </div>
+        <div class="panel-flat">
+          <h3>Recall</h3>
+          <div class="searchrow"><input id="memSearch" placeholder="semantic search…" /><button class="ghost" id="btnMemSearch">Search</button></div>
+          <div id="memoryList" class="list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STORAGE -->
+    <section class="view" id="view-storage">
+      <div class="viewhead"><h2>Storage</h2><span class="hint">device · cloud · laptop</span></div>
+      <div class="grid2">
+        <div class="panel-flat"><h3>Usage</h3><div id="storageDetail" class="kv"></div>
+          <div class="btnrow"><button class="ghost" id="btnPrune">Prune Cache</button><button class="ghost" id="btnBackup">Backup Now</button></div>
+        </div>
+        <div class="panel-flat"><h3>Cloud Sync</h3><div id="syncDetail" class="kv"></div>
+          <form id="syncForm" class="form">
+            <label>Backend<select name="backend"><option value="local">local folder / cloud drive</option><option value="webdav">WebDAV (Nextcloud)</option><option value="file">custom folder</option></select></label>
+            <label>Target<input name="target" placeholder="C:\Users\me\OneDrive\JARVIS" /></label>
+            <div class="btnrow"><button class="primary">Set Backend</button><button type="button" class="ghost" id="btnSync">Sync Now</button></div>
+          </form>
+        </div>
+        <div class="panel-flat span2"><h3>Backups</h3><div id="backupList" class="list"></div></div>
+      </div>
+    </section>
+
+    <!-- AUTOMATION -->
+    <section class="view fsub sub-automation" id="view-automation">
+      <div class="viewhead"><h2>Automation</h2><span class="hint">shell, files, apps, ADB</span></div>
+      <div class="grid2">
+        <div class="panel-flat span2">
+          <h3>Scheduled Automations</h3>
+          <form id="autoForm" class="form inline">
+            <label>Task<input name="task" placeholder="check the build" /></label>
+            <label>When<input name="when" placeholder="in 10 minutes / 6:30 pm / every day at 8 am" /></label>
+            <button class="primary" type="submit">Schedule</button>
+          </form>
+          <div id="autoList" class="list" style="margin-top:12px"></div>
+        </div>
+        <div class="panel-flat">
+          <h3>Run A Tool</h3>
+          <form id="toolForm" class="form">
+            <label>Tool<select name="tool" id="toolSelect"></select></label>
+            <label>Arguments (JSON)<textarea name="args" rows="4">{}</textarea></label>
+            <button class="primary">Run</button>
+          </form>
+          <pre id="toolOut" class="output"></pre>
+        </div>
+        <div class="panel-flat"><h3>Tool Catalogue</h3><div id="toolList" class="list"></div></div>
+      </div>
+    </section>
+
+    <!-- UPDATES -->
+    <section class="view" id="view-updates">
+      <div class="viewhead"><h2>Updates</h2><span class="hint">version, dependencies, releases</span></div>
+      <div class="grid2">
+        <div class="panel-flat"><h3>Application</h3><div id="updateDetail" class="kv"></div>
+          <div class="btnrow"><button class="ghost" id="btnCheckUpdates">Check Now</button><button class="ghost" id="btnApplyUpdate">Stage Update</button></div>
+        </div>
+        <div class="panel-flat"><h3>Releases</h3><div id="releaseList" class="list"></div></div>
+        <div class="panel-flat span2"><h3>Update History</h3><div id="updateHistory" class="list"></div></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view" id="view-settings">
+      <div class="viewhead"><h2>Settings</h2><span class="hint">identity, permissions, voice</span></div>
+      <div class="grid2">
+        <div class="panel-flat">
+          <h3>Identity</h3>
+          <form id="settingsForm" class="form">
+            <label>Assistant mode
+              <select name="mode">
+                <option value="safe">Computer Safe Mode — ask before dangerous actions, block destructive commands</option>
+                <option value="unrestricted">No Restriction Mode — run every tool without asking</option>
+                <option value="sharingan">Sharingan Mode — reverse engineering anything (Kakashi Mangekyō; no approval prompts + RE tools)</option>
+              </select>
+            </label>
+            <label>Mode form
+              <select name="tier">
+                <option value="standard">Standard — Guard / Madara Mangekyō / Kakashi Mangekyō</option>
+                <option value="awakened">Awakened — Lockdown / Eternal Mangekyō / Eternal Mangekyō</option>
+              </select>
+            </label>
+            <label>Speech recognition
+              <select name="voiceLang">
+                <option value="en-US">English</option>
+                <option value="ta-IN">Tamil (தமிழ்)</option>
+              </select>
+            </label>
+            <label>Your name<input name="userName" /></label>
+            <label>Assistant name<input name="assistantName" /></label>
+            <label>Max tool steps per turn<input name="maxToolSteps" type="number" min="1" max="20" /></label>
+            <label class="check"><input type="checkbox" name="confirmDestructive" /> Ask before destructive actions</label>
+            <label class="check"><input type="checkbox" name="allowShell" /> Allow shell tool</label>
+            <label class="check"><input type="checkbox" name="voiceWake" /> Voice mode: wake word (“Jarvis”)</label>
+            <label class="check"><input type="checkbox" name="voiceSpeak" /> Voice mode: speak replies aloud</label>
+            <button class="primary">Save</button>
+          </form>
+        </div>
+        <div class="panel-flat"><h3>Runtime</h3><div id="runtimeDetail" class="kv"></div></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- RIGHT COLUMN (home only) -->
+  <aside class="hudcol right">
+    <section class="hud-panel">
+      <div class="ph"><h3>Storage</h3><span class="phmeta" id="storeMeta">—</span></div>
+      <div class="cyls" id="storageCyls"></div>
+    </section>
+    <div class="chatmain hud-panel">
+      <div class="ph chat-ph">
+        <h3>Answer</h3>
+        <div class="chathead">
+          <div class="agentpick">
+            <label for="agentSelect">Assistant</label>
+            <select id="agentSelect"></select>
+          </div>
+          <div class="sessions">
+            <button class="ghost" id="btnNewSession">+ New</button>
+            <select id="sessionSelect"><option value="">New conversation</option></select>
+          </div>
+        </div>
+      </div>
+      <div class="ai-bar" id="aiBar" hidden><span class="ai-dot"></span><span id="aiBarText"></span></div>
+      <div class="messages" id="messages"></div>
+      <form class="composer" id="composer">
+        <textarea id="input" rows="1" placeholder="Add follow-up…  (Enter to send)"></textarea>
+        <button type="submit" class="primary send" id="sendBtn">Send</button>
+      </form>
+    </div>
+    <section class="hud-panel">
+      <div class="ph"><h3>Connections</h3><span class="phmeta" id="connMeta">—</span></div>
+      <div class="conngrid" id="connGrid"></div>
+    </section>
+  </aside>
+</div>
+
+<nav class="dock" id="rail">
+  <button class="railbtn active" data-view="chat"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg></span><span class="lb">Chat</span></button>
+  <button class="railbtn" data-view="cockpit"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="6" rx="1"/><rect x="14" y="14" width="7" height="6" rx="1"/></svg></span><span class="lb">Dashboard</span></button>
+  <button class="railbtn" data-view="providers"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l7.5 4.5v9L12 21l-7.5-4.5v-9z"/><circle cx="12" cy="12" r="2.4"/></svg></span><span class="lb">Providers</span></button>
+  <button class="railbtn" data-view="agents"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5.5 20c.7-3.4 3.3-5 6.5-5s5.8 1.6 6.5 5"/></svg></span><span class="lb">Agents</span></button>
+  <button class="railbtn" data-view="features"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l2.2 5.4L20 10l-5.2 2.2L13 18l-2.2-5.3L5 10l5.4-1.6z"/><path d="M19 16l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span><span class="lb">Features</span></button>
+  <button class="railbtn" data-view="memory"><span class="ic"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="6" ry="2.6"/><path d="M6 6v6c0 1.4 2.7 2.6 6 2.6s6-1.2 6-2.6V6M6 12v6c0 1.4 2.7 2.6 6 2.6s6-1.2 6-2.6v-6"/></svg></span><span class="lb">Memory</span></button>
+  <button class="railbtn" data-view="storage"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="6" rx="1.5"/><rect x="3" y="13" width="18" height="6" rx="1.5"/><path d="M7 8h.01M7 16h.01"/></svg></span><span class="lb">Storage</span></button>
+  <button class="railbtn" data-view="updates"><span class="ic"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 6.7"/><path d="M20 5v6h-6"/></svg></span><span class="lb">Updates</span></button>
+  <button class="railbtn" data-view="settings"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M4 12h4M14 12h6"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/><circle cx="11" cy="12" r="2"/></svg></span><span class="lb">Settings</span></button>
+</nav>
+
+<div class="modal" id="approvalModal" hidden>
+  <div class="modalbox panel-flat">
+    <h3>Permission Required</h3>
+    <p id="approvalText"></p>
+    <p id="approvalReason" class="approval-reason"></p>
+    <pre id="approvalArgs" class="output"></pre>
+    <div class="btnrow"><button class="primary" id="btnApprove">Allow Once</button><button class="ghost" id="btnDeny">Deny</button></div>
+  </div>
+</div>
+<!-- Minimized form (ITACHI ambient line): one short voice line at the top edge of the screen. -->
+<div id="ambientLine" class="ambient-line" role="button" tabindex="0" aria-label="J.A.R.V.I.S minimized — click or press Ctrl+Alt+Shift+H to restore" title="Click to restore · Ctrl+Alt+Shift+H">
+  <div class="ambient-inner">
+    <canvas id="ambientBars" class="ambient-bars" aria-hidden="true"></canvas>
+    <span class="ambient-mic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg></span>
+  </div>
+  <div class="ambient-cap" id="ambientCap"></div>
+</div>
+<div class="toasts" id="toasts"></div>
+<script src="/hud.js"></script>
+<script src="/eye.js"></script>
+<script src="/app.js"></script>
+<script src="/overlay.js"></script>
+</body>
+</html>

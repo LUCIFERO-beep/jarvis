@@ -1,0 +1,8 @@
+{
+  "name": "jarvis-overlay",
+  "productName": "J.A.R.V.I.S",
+  "version": "1.4.0",
+  "description": "J.A.R.V.I.S transparent desktop overlay host",
+  "main": "main.cjs",
+  "private": true
+}
