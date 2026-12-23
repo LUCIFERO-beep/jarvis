@@ -11,7 +11,7 @@ Let the installer download the latest release, install everything recommended, a
 irm https://raw.githubusercontent.com/LUCIFERO-beep/jarvis/main/install.ps1 | iex
 ```
 
-Or pick a release zip yourself: download **`jarvis-<version>-setup.zip`** from [Releases](https://github.com/LUCIFERO-beep/jarvis/releases) (attached to every release since v1.8.0: 1.8.0, 1.8.1, 1.9.0, 1.9.1, 1.9.2, 1.9.3, 1.9.4), extract it, and double-click **SETUP.cmd** (runs `setup.ps1`).
+Or pick a release zip yourself: download **`jarvis-<version>-setup.zip`** from [Releases](https://github.com/LUCIFERO-beep/jarvis/releases) (attached to every release since v1.8.0: 1.8.0, 1.8.1, 1.9.0, 1.9.1, 1.9.2, 1.9.3, 1.9.4, 1.9.5), extract it, and double-click **SETUP.cmd** (runs `setup.ps1`).
 
 **Recommended profile** - installs all recommended components; anything already on the PC is skipped, so it is safe to re-run:
 

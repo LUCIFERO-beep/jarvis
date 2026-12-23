@@ -397,7 +397,10 @@ export async function runTurn({ sessionId, input, agentId = 'main', onEvent = ()
     memories.add({ text: `${input.slice(0, 300)} -> ${first}`, kind: 'conversation', importance: 0.6 });
   }
   bus.emit('chat.done', { session: keep ? session.id : 'task', ms: 0 });
-  return { sessionId: keep ? session.id : null, text: finalText, trace, model: usedModel, route, plan };
+  // v1.9.5: tell callers when the reply came from the small fallback (so Skydive and other
+  // features can say "the reasoning model is offline" instead of passing gibberish off as work).
+  const fallback = reasoningTriedAndFailed && !usedReasoning;
+  return { sessionId: keep ? session.id : null, text: finalText, trace, model: usedModel, route, plan, fallback };
 }
 
 /* Snapshot the single RAM chat to the Storage -> Cloud Sync target after each reply

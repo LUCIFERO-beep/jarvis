@@ -1035,3 +1035,17 @@ test('v1.9.4 live-session fixes: honest fallback note and refusal override', asy
   assert.match(feat, /Switch Computer Safe to the Guard form/);
   assert.match(feat, /can\\s\+you\|could\\s\+you\|would\\s\+you\|will\\s\+you\|do\\s\+you\|did\\s\+you\)\\s\+\(\?:hear\|see\)\\s\+me/);
 });
+
+test('v1.9.5 Skydive reports an unreachable bridge + offline reasoning instead of fake work', async () => {
+  const orch = fs.readFileSync(new URL('../src/core/orchestrator.js', import.meta.url), 'utf8');
+  const feat = fs.readFileSync(new URL('../src/features/index.js', import.meta.url), 'utf8');
+  assert.match(orch, /const fallback = reasoningTriedAndFailed && !usedReasoning;/);
+  assert.match(orch, /return \{ sessionId: keep \? session\.id : null, text: finalText, trace, model: usedModel, route, plan, fallback \};/);
+  assert.match(feat, /Skydive could not run this task: \$\{why\}/);
+  assert.match(feat, /Start OpenSkydive's server on \$\{sd\.baseUrl\} or reconnect the reasoning model/);
+  assert.match(feat, /ok: false, error: why/);
+  const { detectFeature } = await import('../src/features/index.js');
+  const f = detectFeature('Jarvis, skydive open VS Code and create a new file solar for a 3D solar system website');
+  assert.equal(f.kind, 'skydive_run');
+  assert.match(f.task, /open VS Code and create a new file solar/);
+});

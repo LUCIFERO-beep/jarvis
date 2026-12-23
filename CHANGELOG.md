@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.5 - Skydive tells the truth when OpenSkydive and the reasoning model are unreachable
+- **Skydive run no longer returns fallback boilerplate as work** (`src/features/index.js`, `src/core/orchestrator.js`):
+  `runTurn` now returns `fallback: true` when every reasoning model failed and a small local model answered. The Skydive fast-path (`runSkydiveTask`) checks it: if the OpenSkydive bridge is not reachable and the answer came from the fallback model, it replies with the real blockers and how to clear them instead of passing off the model's text as a completed task.
+- **Skydive history records failures** (`via: 'jarvis-local', ok: false, error` with elapsed ms) so the Skydive view shows failed attempts honestly.
+- **Live-session context**: the Arcode Freebuff reasoning bridge answers 422 "not connected"; the installed OpenSkydive 0.1.3 brain runs a WebSocket service on 127.0.0.1:8765 (its v1 app protocol, needs a provider API key), not the REST API on port 3000 that JARVIS probes, so JARVIS must report the bridge as unreachable rather than pretend.
+- **Tests**: added v1.9.5 regression test (Skydive detection + honest failure reply). `npm test` -> **42 passed, 0 failed**.
+- **Setup**: `install.ps1` latest fallback moved to `1.9.5`; `jarvis-1.9.5-setup.zip` attached to the v1.9.5 release.
+
 ## 1.9.4 - Live-session fixes: honest fallback note, voice lead-ins, clearer refusals
 - **Reasoning model offline is now stated in the reply** (`src/core/orchestrator.js`): when the task router was attempted and every reasoning model failed (e.g. the Arcode Freebuff bridge answers 422 "not connected"), J.A.R.V.I.S answers with the small local fallback model and now appends a plain note saying so ("the strong reasoning model is offline, so this reply came from the local fallback ... any action it claims may not have run"). Chat and voice users are no longer left trusting a fabricated answer from the fallback model.
 - **Voice chatter is stripped before feature detection** (`src/features/index.js` `stripLead`): transcripts like "Yes, can you hear me open YouTube and search Qatari club?" now reduce to the command and run the browser fast-path instead of falling through to the local model. Peels yes/no/ok/sure, "hey Jarvis", "can/could/did you hear me", "are you there", "please/can you/now" in a loop.

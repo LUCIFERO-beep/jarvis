@@ -709,10 +709,24 @@ async function runSkydiveTask(f, g) {
   }
   // Local execution through the full tool loop (feature detection skipped).
   const { runTurn } = await import('../core/orchestrator.js');
+  const started = Date.now();
   const out = await runTurn({ input: task, agentId: 'main', skipFeatures: true, persist: false });
+  const ms = Date.now() - started;
   const text = String(out?.text || '').trim() || 'The task finished without a reply.';
   const prefix = outgoing && !(sd.enabled && sd.lastProbe?.reachable) ? 'OpenSkydive is not reachable, so I ran it locally instead. ' : '';
-  try { const cfg = loadSkydive(); saveSkydive({ ...cfg, sessions: [...(cfg.sessions || []), { at: Date.now(), task, via: 'jarvis-local', ms: 0, ok: true }] }); } catch { /* history best effort */ }
+  // v1.9.5: a fallback-model answer is not work. Report the real blockers instead of returning
+  // boilerplate ("suggest a few safe steps") as if Skydive had attempted the task.
+  if (out?.fallback) {
+    const tools = (out.trace || []).filter(t => /^(?:tool|feature)/.test(String(t.kind || '')) || t.tool).length;
+    const why = [
+      `OpenSkydive is not reachable at ${sd.baseUrl}${sd.installs?.length ? ` (installed at ${sd.installs[0]})` : ''}`,
+      `the strong reasoning model is offline, so only the local fallback model (${out.model || 'unknown'}) answered`,
+    ].join('; ');
+    const reply = `Skydive could not run this task: ${why}.${tools ? ` It made ${tools} tool call(s) before giving up.` : ''} Start OpenSkydive's server on ${sd.baseUrl} or reconnect the reasoning model, then ask again.`;
+    try { const cfg = loadSkydive(); saveSkydive({ ...cfg, sessions: [...(cfg.sessions || []), { at: Date.now(), task, via: 'jarvis-local', ms, ok: false, error: why }] }); } catch { /* history best effort */ }
+    return { handled: true, reply };
+  }
+  try { const cfg = loadSkydive(); saveSkydive({ ...cfg, sessions: [...(cfg.sessions || []), { at: Date.now(), task, via: 'jarvis-local', ms, ok: true }] }); } catch { /* history best effort */ }
   return { handled: true, reply: prefix + text };
 }
 
