@@ -11,7 +11,7 @@ Let the installer download the latest release, install everything recommended, a
 irm https://raw.githubusercontent.com/LUCIFERO-beep/jarvis/main/install.ps1 | iex
 ```
 
-Or pick a release zip yourself: download **`jarvis-<version>-setup.zip`** from [Releases](https://github.com/LUCIFERO-beep/jarvis/releases) (attached to every release since v1.8.0: 1.8.0, 1.8.1, 1.9.0, 1.9.1, 1.9.2, 1.9.3, 1.9.4, 1.9.5), extract it, and double-click **SETUP.cmd** (runs `setup.ps1`).
+Or pick a release zip yourself: download **`jarvis-<version>-setup.zip`** from [Releases](https://github.com/LUCIFERO-beep/jarvis/releases) (attached to every release since v1.8.0: 1.8.0, 1.8.1, 1.9.0, 1.9.1, 1.9.2, 1.9.3, 1.9.4, 1.9.5, 1.9.6), extract it, and double-click **SETUP.cmd** (runs `setup.ps1`).
 
 **Recommended profile** - installs all recommended components; anything already on the PC is skipped, so it is safe to re-run:
 
@@ -61,7 +61,7 @@ npm start                      # http://127.0.0.1:7700
 - **KiCad PCB design**: "connect MCP with KiCad" (bundled `uvx --from kicad-mcp-pro kicad-mcp-pro` preset, 293 tools, needs uv/uvx) then "design a pcb with kicad for an esp32 blinking led" - creates a real KiCad project (`<data>/projects/kicad/<slug>/`) with `.kicad_pro/.kicad_sch/.kicad_pcb` and `JARVIS_DESIGN_BRIEF.md` with the real next step. It stops at the scaffold for now and does not auto-place symbols or route the board.
 - **skills.sh**: "search skills.sh for kicad", "install aklofas/kicad-happy@kicad" or "install react best practices from skills.sh". JARVIS searches `skills.sh`, downloads the skill's `SKILL.md` from its GitHub repo and stores it as an instructions-only skill (no third-party code is run); installed skill excerpts are fed to the model so it answers with that knowledge. The Skills page has the same search + install forms.
 - **Automations**: "remind me in 10 minutes to check the build", "set a timer for 5 minutes", "remind me tomorrow at 7 am to call mom", "every day at 8 am check the weather", "list automations", "cancel all automations". Stored in `<data>/config/automations.json`; the server checks every 15 s and runs due tasks through a normal chat turn (same tools, Guard prompts, Lockdown blocks).
-- **Skydive**: "skydive status", "skydive run a trip to paris" (OpenSkydive bridge when reachable at `http://127.0.0.1:3000`, otherwise local agent fallback).
+- **Skydive**: "skydive status", "skydive open Notepad and type hello" (drives the installed OpenSkydive brain natively on Windows with a local Ollama vision planner such as `qwen3-vl:4b-instruct`; falls back to an OpenSkydive REST bridge on `http://127.0.0.1:3000` if one is running, then the local agent loop). `skydive status` shows the native runner and planner model; pull the planner with `ollama pull qwen3-vl:4b-instruct`.
 
 ```powershell
 C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /optimize+ /r:System.Drawing.dll /r:System.Windows.Forms.dll /out:JARVIS.exe desktop\JarvisLauncher.cs
@@ -105,7 +105,7 @@ src/providers   universal provider adapters (OpenAI-style, Ollama, Anthropic, Ge
 src/agents      built-in + custom agent definitions (SQLite)
 src/skills      install / generate / run / remove + skills.sh registry (search, SKILL.md install)
 src/mcp         stdio + HTTP MCP client and connection manager
-src/skydive     OpenSkydive bridge with probe + local fallback
+src/skydive     OpenSkydive bridge + native brain runner (CLI agent loop, local vision planner, SSE keep-alive relay)
 src/memory      SQLite sessions, messages, memories, vectors, audit
 src/storage     storage report, cache prune, incremental backup/restore
 src/cloud       bundle sync to local/WebDAV folders

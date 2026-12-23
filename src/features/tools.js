@@ -63,11 +63,11 @@ export const featureTools = [
   },
   {
     name: 'skydive_call', dangerous: true,
-    description: 'Skydive feature: {action: "status"|"probe"|"run"|"configure", task?, baseUrl?, enabled?}. "run" sends the task to OpenSkydive when enabled and reachable, otherwise runs it through the local agent loop; "configure" saves baseUrl/enabled.',
+    description: 'Skydive feature: {action: "status"|"probe"|"run"|"configure", task?, baseUrl?, enabled?}. "run" sends the task to the OpenSkydive REST bridge when reachable, otherwise to the installed OpenSkydive brain natively (its CLI agent loop + a local Ollama vision model); only if neither exists does the normal agent loop run it.',
     params: { action: 'string', task: 'string?', baseUrl: 'string?', enabled: 'boolean?' },
     async run({ action = 'status', task, baseUrl, enabled } = {}) {
-      if (action === 'status') { const s = skydiveStatus(); return { ok: true, reachable: s.lastProbe?.reachable || false, baseUrl: s.baseUrl, enabled: s.enabled, lastProbe: s.lastProbe || null }; }
-      if (action === 'probe') { const s = await probeSkydive(); return { ok: true, reachable: Boolean(s.lastProbe?.reachable), baseUrl: s.baseUrl, capabilities: s.capabilities || [] }; }
+      if (action === 'status') { const s = skydiveStatus(); return { ok: true, reachable: s.lastProbe?.reachable || false, baseUrl: s.baseUrl, enabled: s.enabled, native: s.native, lastProbe: s.lastProbe || null }; }
+      if (action === 'probe') { const s = await probeSkydive(); return { ok: true, reachable: Boolean(s.lastProbe?.reachable), baseUrl: s.baseUrl, native: s.native, capabilities: s.capabilities || [] }; }
       if (action === 'configure') {
         const cfg = { ...loadSkydive(), ...(baseUrl ? { baseUrl } : {}), ...(typeof enabled === 'boolean' ? { enabled } : {}) };
         const s = saveSkydive(cfg);
@@ -77,9 +77,21 @@ export const featureTools = [
         const t = String(task || '').trim();
         if (!t) return { ok: false, error: 'skydive_call run needs a task' };
         const s = skydiveStatus();
-        if (!(s.enabled && s.lastProbe?.reachable)) return { ok: false, error: 'OpenSkydive is not enabled/reachable; run the task through the normal agent loop instead.', local: true };
-        try { const r = await skydiveRun({ task: t }); return { ok: true, via: r.via, result: r.result }; }
-        catch (e) { return { ok: false, error: 'OpenSkydive run failed: ' + e.message }; }
+        const rest = Boolean(s.enabled && s.lastProbe?.reachable);
+        if (rest || s.native?.available) {
+          try {
+            const r = await skydiveRun({ task: t });
+            if (r.via === 'skydive') return { ok: r.ok, via: r.via, result: r.result };
+            if (r.via === 'openskydive-native') {
+              if (r.noModel) return { ok: false, local: true, error: r.error };
+              if (r.ok) return { ok: true, via: r.via, result: r.summary || r.text, model: r.model, turns: r.turns, commands: r.commands, native: true, ms: r.ms };
+              return { ok: false, native: true, via: r.via, error: r.error || `OpenSkydive stopped (${r.status || 'failed'})`, result: r.summary || '', model: r.model, turns: r.turns, commands: r.commands, ms: r.ms };
+            }
+            // Local single-shot bridge result (no OpenSkydive brain executed anything).
+            return { ok: false, local: true, error: 'No OpenSkydive engine could execute the task (bridge + native runner unavailable).' };
+          } catch (e) { return { ok: false, native: true, error: 'OpenSkydive run failed: ' + e.message }; }
+        }
+        return { ok: false, error: 'OpenSkydive is not enabled/reachable and no local OpenSkydive install was found; run the task through the normal agent loop instead.', local: true };
       }
       return { ok: false, error: `unknown skydive action: ${action}` };
     },

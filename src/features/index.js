@@ -9,7 +9,7 @@ import { ensureKicad, callKicadTool, disconnectKicad, KICAD_ARGS, isMcpCallReadO
 import { searchSkills, installFromRegistry, parseSkillRef } from '../skills/registry.js';
 import { listSkills } from '../skills/manager.js';
 import { addAutomation, listAutomations, removeAutomation, parseWhen, formatWhen } from './scheduler.js';
-import { status as skydiveStatus, saveSkydive, loadSkydive, run as skydiveRun, activity as skydiveActivity } from '../skydive/index.js';
+import { status as skydiveStatus, saveSkydive, loadSkydive, run as skydiveRun, activity as skydiveActivity, ollamaModels, pickVisionModel } from '../skydive/index.js';
 import { mcpServers } from '../memory/store.js';
 import { listConnections, connectServer } from '../mcp/manager.js';
 
@@ -424,7 +424,7 @@ export async function featureStatus() {
   set('mcp', { ready: true, status: mcpList.length + ' server' + (mcpList.length === 1 ? '' : 's') + ' registered, ' + mcpList.filter(s => s.live).length + ' connected' });
   set('kicad', { ready: true, status: kicad ? (kicad.live ? 'Connected - ' + (kicad.toolCount || 0) + ' tools' : 'Registered, not connected yet - just ask') : 'KiCad MCP available (auto-adds on first use)' });
   set('skills', { ready: true, status: 'skills.sh registry + ' + listSkills().length + ' installed' });
-  set('skydive', { ready: true, status: sdCfg.lastProbe?.reachable ? 'OpenSkydive reachable at ' + sdCfg.baseUrl : (sdCfg.lastProbe ? 'OpenSkydive not reachable; runs tasks locally' : 'Not probed yet; runs tasks locally') });
+  set('skydive', { ready: true, status: sdCfg.lastProbe?.reachable ? 'OpenSkydive reachable at ' + sdCfg.baseUrl : (sdCfg.native?.available ? 'Native OpenSkydive runner ready' + (sdCfg.native?.model ? ' (' + sdCfg.native.model + ')' : (sdCfg.native?.visionModel ? ' (' + sdCfg.native.visionModel + ')' : ' - no vision model yet; run: ollama pull qwen3-vl:2b-instruct')) : (sdCfg.lastProbe ? 'OpenSkydive not reachable; runs tasks locally' : 'Not probed yet; runs tasks locally')) });
   set('automation', { status: listAutomations().length + ' scheduled' });
   return out;
 }
@@ -700,12 +700,33 @@ async function runSkydiveTask(f, g) {
   if (!task) return { handled: true, reply: 'What should Skydive do?' };
   const sd = skydiveStatus();
   const outgoing = /\b(?:send|delegate|hand\s*off)\b/i.test(task) || task.startsWith('on ');
-  const live = g.mode !== 'safe' || g.tier !== 'awakened';
-  if (sd.enabled && sd.lastProbe?.reachable && live) {
+  const rest = Boolean(sd.enabled && sd.lastProbe?.reachable);
+  // Native runner without a vision planner: say exactly what is missing before asking for approval.
+  if (!rest && sd.native?.available) {
+    const installed = await ollamaModels();
+    const pick = pickVisionModel(installed, sd.native.model || sd.nativeModel || '');
+    if (!pick) {
+      const cfg = loadSkydive();
+      saveSkydive({ ...cfg, nativeModels: installed, nativeVision: null });
+      return { handled: true, reply: `Skydive's OpenSkydive brain is installed at ${sd.native.home}, but no vision-capable planner model is installed in Ollama (${installed.join(', ') || 'none'}). Pull one with: ollama pull qwen3-vl:2b-instruct, then ask again.` };
+    }
+    saveSkydive({ ...loadSkydive(), nativeModels: installed, nativeVision: pick });
+  }
+  // v1.9.6: run through the REST bridge when reachable, otherwise the installed
+  // OpenSkydive brain natively (its CLI agent loop + a local Ollama vision model).
+  // Both paths go through `act` so Guard asks, Lockdown refuses, open modes run.
+  if (rest || sd.native?.available) {
     const out = await act('skydive_call', { action: 'run', task }, g, `Skydive: ${task.slice(0, 60)}`);
     const bad = blockedReply(out, 'skydive_call');
     if (bad) return { handled: true, reply: bad };
-    return { handled: true, reply: `Skydive: ${String(out.result || out.error || '').slice(0, 900)}` };
+    if (out && out.ok) return { handled: true, reply: `Skydive: ${String(out.result || out.summary || 'task finished').slice(0, 1100)}` };
+    if (out && out.native) {
+      const why = String(out.error || out.result || 'OpenSkydive stopped before confirming the task was done').slice(0, 800);
+      const did = out.turns || out.commands ? ` after ${out.turns || 0} turn(s) and ${out.commands || 0} command(s)` : '';
+      return { handled: true, reply: `Skydive did not finish${did}: ${why}` };
+    }
+    // out.local: engine missing or no vision model; keep the error text for the fallback note below.
+    if (!sd.native?.available && rest) return { handled: true, reply: `Skydive did not finish: ${String(out?.error || out?.result || '').slice(0, 800)}` };
   }
   // Local execution through the full tool loop (feature detection skipped).
   const { runTurn } = await import('../core/orchestrator.js');
@@ -713,13 +734,16 @@ async function runSkydiveTask(f, g) {
   const out = await runTurn({ input: task, agentId: 'main', skipFeatures: true, persist: false });
   const ms = Date.now() - started;
   const text = String(out?.text || '').trim() || 'The task finished without a reply.';
-  const prefix = outgoing && !(sd.enabled && sd.lastProbe?.reachable) ? 'OpenSkydive is not reachable, so I ran it locally instead. ' : '';
+  const prefix = outgoing && !rest ? 'OpenSkydive did not run it remotely, so I ran it locally instead. ' : '';
   // v1.9.5: a fallback-model answer is not work. Report the real blockers instead of returning
   // boilerplate ("suggest a few safe steps") as if Skydive had attempted the task.
   if (out?.fallback) {
     const tools = (out.trace || []).filter(t => /^(?:tool|feature)/.test(String(t.kind || '')) || t.tool).length;
+    const engine = sd.native?.available
+      ? `OpenSkydive's native runner has no usable vision model (${sd.native.model || 'none installed'}; run "ollama pull qwen3-vl:2b-instruct")`
+      : `OpenSkydive is not reachable at ${sd.baseUrl}${sd.installs?.length ? ` (installed at ${sd.installs[0]})` : ''}`;
     const why = [
-      `OpenSkydive is not reachable at ${sd.baseUrl}${sd.installs?.length ? ` (installed at ${sd.installs[0]})` : ''}`,
+      engine,
       `the strong reasoning model is offline, so only the local fallback model (${out.model || 'unknown'}) answered`,
     ].join('; ');
     const reply = `Skydive could not run this task: ${why}.${tools ? ` It made ${tools} tool call(s) before giving up.` : ''} Start OpenSkydive's server on ${sd.baseUrl} or reconnect the reasoning model, then ask again.`;

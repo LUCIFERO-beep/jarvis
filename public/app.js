@@ -1004,13 +1004,16 @@ $('#mcpForm').addEventListener('submit', async (e) => {
 async function loadSkydive() {
   try {
     const { status, activity } = await api('/skydive');
-    $('#skydiveStatus').innerHTML = kv([
-      ['enabled', status.enabled ? 'yes' : 'no'], ['reachable', status.reachable ? 'yes' : 'no'],
+    const rows = [
+      ['enabled', status.enabled ? 'yes' : 'no'], ['rest reachable', status.reachable ? 'yes' : 'no'],
       ['base url', status.baseUrl], ['decider', status.decider],
       ['installs', (status.installs || []).join(', ') || 'none detected'],
+      ['native runner', status.native?.available ? 'installed at ' + status.native.home : 'not found'],
+      ['local vision model', status.native?.model || (status.native?.models || []).join(', ') || 'none — run: ollama pull qwen3-vl:2b-instruct'],
       ['last probe', status.lastProbe?.at || 'never'],
       ['capabilities', (status.capabilities || []).map(c => c.kind + ':' + c.path).join(', ') || 'none'],
-    ]);
+    ];
+    if (status.native) $('#skydiveStatus').innerHTML = kv(rows);
     $('#skydiveLog').innerHTML = (activity || []).map(a => `<div class="item"><div class="main"><div class="t">${esc(a.task || '')}</div><div class="d">${esc(a.via)} · ${new Date(a.at).toLocaleString()} ${a.ms ? '· ' + a.ms + 'ms' : ''}</div></div><span class="tag">${esc(a.model || '')}</span></div>`).join('') || '<div class="muted">No runs yet.</div>';
     if ($('#skydiveUrl') && !$('#skydiveUrl').value) $('#skydiveUrl').value = status.baseUrl || '';
     if ($('#skydiveStt')) $('#skydiveStt').value = status.stt?.provider || 'browser';

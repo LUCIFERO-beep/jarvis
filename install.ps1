@@ -37,7 +37,7 @@ if ($Version -eq 'latest') {
     $rel = Invoke-RestMethod -Uri ("https://api.github.com/repos/" + $repo + "/releases/latest") -Headers @{ 'User-Agent' = 'jarvis-installer'; 'Accept' = 'application/vnd.github+json' }
     $Version = ([string]$rel.tag_name).TrimStart('v')
   } catch {
-    $Version = '1.9.5'
+    $Version = '1.9.6'
     Write-Host ("Could not query the latest release (" + $_.Exception.Message + "); using v" + $Version) -ForegroundColor Yellow
   }
 }
@@ -58,7 +58,7 @@ try {
   Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
 } catch {
   Write-Host ("Download failed: " + $_.Exception.Message) -ForegroundColor Red
-  Write-Host "Check the version exists at https://github.com/$repo/releases - available setup zips: 1.8.0, 1.8.1, 1.9.0, 1.9.1, 1.9.2, 1.9.3, 1.9.4, 1.9.5" -ForegroundColor Yellow
+  Write-Host "Check the version exists at https://github.com/$repo/releases - available setup zips: 1.8.0, 1.8.1, 1.9.0, 1.9.1, 1.9.2, 1.9.3, 1.9.4, 1.9.5, 1.9.6" -ForegroundColor Yellow
   exit 1
 }
 if (Test-Path $target) { Remove-Item -Recurse -Force $target }

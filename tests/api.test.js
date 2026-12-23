@@ -1049,3 +1049,26 @@ test('v1.9.5 Skydive reports an unreachable bridge + offline reasoning instead o
   assert.equal(f.kind, 'skydive_run');
   assert.match(f.task, /open VS Code and create a new file solar/);
 });
+
+test('v1.9.6 native OpenSkydive runner: install detection, vision model pick, transcript parser', async () => {
+  const sky = await import('../src/skydive/index.js');
+  assert.equal(typeof sky.runNative, 'function');
+  assert.equal(typeof sky.nativeInstall, 'function');
+  // pre-existing vision model wins; non-vision models are ignored
+  assert.equal(sky.pickVisionModel(['qwen2.5:1.5b', 'qwen3-vl:4b']), null); // thinking tag never emits command lines
+  assert.equal(sky.pickVisionModel(['qwen2.5:1.5b', 'qwen3-vl:4b', 'qwen3-vl:2b-instruct']), 'qwen3-vl:2b-instruct');
+  assert.equal(sky.pickVisionModel(['qwen3-vl:2b-instruct', 'qwen3-vl:4b-instruct']), 'qwen3-vl:4b-instruct');
+  assert.equal(sky.pickVisionModel(['qwen3-vl:4b-instruct', 'qwen3-vl:4b']), 'qwen3-vl:4b-instruct');
+  assert.equal(sky.pickVisionModel(['qwen2.5:1.5b']), null);
+  assert.equal(sky.pickVisionModel(['qwen2.5:1.5b', 'qwen3-vl:8b-instruct'], 'qwen3-vl:8b-instruct'), 'qwen3-vl:8b-instruct');
+  assert.equal(sky.pickVisionModel(['qwen3-vl:8b-instruct'], 'qwen3-vl:4b-instruct'), 'qwen3-vl:8b-instruct'); // missing preferred falls back
+  // transcript parsing of the CLI agent loop output
+  const p = sky.parseNativeOutput('[  1.750] cmd 1.1  click 640 360\n[  1.760] done "opened VS Code"\n[  2.100] result: done after 1 turn(s), 3 command(s): opened VS Code');
+  assert.equal(p.status, 'done'); assert.equal(p.turns, 1); assert.equal(p.commands, 3); assert.equal(p.summary, 'opened VS Code');
+  const fail = sky.parseNativeOutput('[  9.1] result: stopped after 4 turn(s), 7 command(s): max turns reached');
+  assert.equal(fail.status, 'stopped'); assert.equal(fail.commands, 7);
+  // status exposes the native runner and feature detection routes skydive tasks
+  const st = sky.status();
+  assert.ok(st.native && typeof st.native.available === 'boolean');
+  assert.ok(Array.isArray(st.installs));
+});
